@@ -13,6 +13,7 @@ const faces = import.meta.glob('@/assets/faces/*.webp', { eager: true, import: '
 // In order: Itadori is 01, Megumi is 09. "big" is the giant word on the screen
 // and "small" the one under it. Their positions are in characters.css.
 // "sizes" is how wide the cut-out is drawn, so the browser picks the right file.
+// Each one has their own address. Itadori is first, so he gets the home page.
 // Panda is the only one whose cut-out has no ink shadow in the design.
 export const characters = [
   {
@@ -108,5 +109,5 @@ export const characters = [
   },
 ].map((character, i) => {
   const id = character.name.toLowerCase()
-  return { ...character, id, number: `0${i + 1}`, face: faces[`/src/assets/faces/${id}.webp`] }
+  return { ...character, id, path: i ? `/${id}` : '/', number: `0${i + 1}`, face: faces[`/src/assets/faces/${id}.webp`] }
 })

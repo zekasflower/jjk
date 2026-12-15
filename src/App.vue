@@ -1,3 +1,28 @@
+<script setup>
+import { switchScreens } from '@/lib/switchScreens'
+
+// The first screen plays its own entrance. After that, the old screen stays until the
+// new one is ready, and then switches to it.
+let shown
+let running
+const leaving = []
+
+function leave(screen, remove) {
+  running?.progress(1)
+  leaving.push(remove)
+}
+
+function show(screen) {
+  running = shown && switchScreens(shown, screen)
+  shown = screen
+  leaving.splice(0).forEach(remove => remove())
+}
+</script>
+
 <template>
-  <RouterView :key="$route.path" />
+  <RouterView v-slot="{ Component, route }">
+    <Transition :css="false" @leave="leave">
+      <component :is="Component" :key="route.path" :entrance="!shown" @ready="show" />
+    </Transition>
+  </RouterView>
 </template>

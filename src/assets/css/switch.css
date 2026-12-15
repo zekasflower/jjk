@@ -1,0 +1,58 @@
+/* The moving copies of two screens while the character changes (switchScreens.js). */
+.switch {
+  .half {
+    @apply absolute inset-0 bg-ink;
+  }
+
+  .half.left {
+    clip-path: polygon(0 0, calc(var(--seam) + var(--lean)) 0, var(--seam) 100%, 0 100%);
+  }
+
+  .half.right {
+    clip-path: polygon(calc(var(--seam) + var(--lean)) 0, 100% 0, 100% 100%, var(--seam) 100%);
+  }
+
+  /* Both screens, one after the other, moving along the seam. --at goes from 0
+     (old screen in place) to 1 (new screen in place); --way is 1 for up, -1 for down. */
+  .strip {
+    --travel: calc((100dvh + var(--edge) * 2) * var(--way));
+    @apply absolute inset-0 will-change-transform;
+    transform: translate(calc(var(--at) * var(--travel) * 0.1875), calc(var(--at) * var(--travel) * -1));
+  }
+
+  .strip > :last-child {
+    transform: translate(calc(var(--travel) * -0.1875), var(--travel));
+  }
+
+  /* Each copy is wider than the screen, so its sides never show as it leans. */
+  .stage {
+    overflow: visible;
+    clip-path: inset(0 calc(var(--lean) * -1.2));
+  }
+
+  .stage::before {
+    @apply absolute bg-background content-[""];
+    inset: 0 calc(var(--lean) * -1.2);
+  }
+
+  .right .stage::before {
+    @apply bg-accent;
+  }
+
+  .right .stage .panel {
+    clip-path: none;
+  }
+}
+
+/* Meanwhile the new screen only shows its list and arrows. */
+[data-switching] {
+  visibility: hidden;
+
+  .roster {
+    visibility: visible;
+  }
+
+  .roster li {
+    transform-origin: 0 0;
+  }
+}

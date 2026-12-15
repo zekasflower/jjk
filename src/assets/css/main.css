@@ -6,6 +6,7 @@
 @import "./shadows.css";
 @import "./shapes.css";
 @import "./characters.css";
+@import "./switch.css";
 
 body {
   @apply bg-background font-bangers text-foreground antialiased;

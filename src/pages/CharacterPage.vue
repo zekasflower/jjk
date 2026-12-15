@@ -1,18 +1,25 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
 import CharacterBar from '@/components/CharacterBar.vue'
 import { characters } from '@/data/characters'
 import { gsap, SplitText } from '@/lib/gsap'
 import arrow from '@/assets/arrow.svg'
 
-const props = defineProps({ id: { type: String, required: true } })
+const props = defineProps({
+  id: { type: String, required: true },
+  entrance: Boolean,
+})
+const emit = defineEmits(['ready'])
 
 const index = characters.findIndex(({ id }) => id === props.id)
 const character = characters[index]
-document.documentElement.dataset.theme = `${character.id}-1`
+const theme = `${character.id}-1`
 
 // The selected character sits in the middle, with the others around in order.
 const roster = characters.map((_, i) => characters[(index + i + 5) % 9])
+const above = roster[3]
+const below = roster[5]
 
 const stage = useTemplateRef('stage')
 const name = useTemplateRef('name')
@@ -24,6 +31,7 @@ const ready = ref(false)
 const playing = ref(false)
 const done = ref(false)
 const media = gsap.matchMedia()
+let entrance
 
 onMounted(async () => {
   // Nothing shows until the fonts and the cut-out are in, so no part pops in late.
@@ -36,10 +44,33 @@ onMounted(async () => {
   if (!stage.value) return
 
   ready.value = true
-  media.add('(prefers-reduced-motion: no-preference)', play)
+  if (props.entrance) media.add('(prefers-reduced-motion: no-preference)', play)
+  await nextTick()
+  takeOver()
 })
 
-onBeforeUnmount(() => media.revert())
+// Leaving in the middle of the entrance skips to its end, so the switch starts
+// from a whole screen.
+onBeforeRouteLeave(() => {
+  entrance?.progress(1)
+  return nextTick()
+})
+onBeforeUnmount(() => media.kill())
+
+// If one of the last screen's arrows or names had the keyboard focus, the same
+// arrow or name gets it here.
+function takeOver() {
+  document.documentElement.dataset.theme = theme
+  const focused = document.activeElement
+  const same = focused.closest('.up') ? '.up' : focused.closest('.down') ? '.down' : focused.closest('.roster') && '[aria-current]'
+  if (same) stage.value.querySelector(same).focus({ preventScroll: true })
+  emit('ready', stage.value)
+}
+
+// Loads the cut-out as soon as someone points at a name, so the click feels instant.
+function preload({ sizes, figure }) {
+  Object.assign(new Image(), { sizes, srcset: figure })
+}
 
 // The panel cuts in from the right with the name reversed on it, covers the
 // screen, then pulls back to its place and leaves the name in color behind it.
@@ -62,7 +93,7 @@ function play() {
 
   gsap.set(find('.left-of-seam'), { visibility: 'hidden' })
 
-  const tl = gsap.timeline({ onComplete: finish })
+  const tl = entrance = gsap.timeline({ onComplete: finish })
     .fromTo(stage.value, { '--shift': `${right}px` }, { '--shift': `${left}px`, duration: 0.5, ease: 'power3.inOut' }, 0)
     .fromTo(nameReversed.value, { x: width * 0.12 }, { x: 0, duration: 0.65, ease: 'power3.out' }, 0.05)
     .addLabel('back', 0.7)
@@ -143,7 +174,7 @@ function splitName(element) {
 </script>
 
 <template>
-  <main ref="stage" :data-character="character.id" class="stage relative h-dvh overflow-hidden whitespace-nowrap" :class="{ invisible: !ready, playing }">
+  <main ref="stage" :data-character="character.id" :data-theme="theme" class="stage absolute inset-x-0 top-0 h-dvh overflow-hidden whitespace-nowrap" :class="{ invisible: !ready, playing }">
     <div class="panel absolute inset-0 bg-accent"></div>
     <div class="seam absolute inset-0 bg-ink"></div>
 
@@ -166,7 +197,7 @@ function splitName(element) {
         <img v-if="!character.noShadow" ref="shadow" :srcset="character.figure" :sizes="character.sizes" alt="" class="cut-out invisible opacity-90 brightness-0 invert-[8%]" />
         <img v-for="n in 7" :key="n" ref="slices" :srcset="character.figure" :sizes="character.sizes" alt="" class="cut-out invisible" />
       </template>
-      <img ref="cutOut" :srcset="character.figure" :sizes="character.sizes" :alt="character.fullName" class="cut-out whole" :class="{ 'with-shadow': !character.noShadow }" />
+      <img ref="cutOut" :srcset="character.figure" :sizes="character.sizes" :alt="character.fullName" decoding="sync" class="cut-out whole" :class="{ 'with-shadow': !character.noShadow }" />
     </div>
 
     <div class="left-of-seam absolute inset-0 text-foreground/85">
@@ -227,18 +258,39 @@ function splitName(element) {
               v-for="(other, i) in roster"
               :key="other.id"
               :aria-current="i === 4 || undefined"
+              :tabindex="i === 4 ? -1 : undefined"
               class="relative"
               :class="{ '-my-6 -left-299.25 tablet:-left-304.25 sideways:-left-64': i === 4 }"
             >
-              <CharacterBar :character="other" :selected="i === 4" />
+              <CharacterBar v-if="i === 4" :character="other" selected />
+              <RouterLink v-else :to="other.path" class="block" @pointerenter.once="preload(other)" @focus.once="preload(other)">
+                <CharacterBar :character="other" />
+              </RouterLink>
             </li>
           </ol>
 
-          <div aria-hidden="true" class="hidden sideways:block">
-            <img :src="arrow" alt="" class="arrow-up absolute top-0 left-358 h-357 w-56 max-w-none drop-shadow-ink-6" />
-            <div class="arrow-down absolute bottom-0 left-358 drop-shadow-ink-6">
-              <img :src="arrow" alt="" class="h-357 w-56 max-w-none -scale-y-100" />
-            </div>
+          <!-- The links stay still while the arrows shoot out, so they can be clicked right away. -->
+          <div class="hidden sideways:block">
+            <RouterLink
+              :to="above.path"
+              :aria-label="`Previous character: ${above.name}`"
+              class="up absolute top-0 left-358"
+              @pointerenter.once="preload(above)"
+              @focus.once="preload(above)"
+            >
+              <img :src="arrow" alt="" class="arrow-up h-357 w-56 max-w-none drop-shadow-ink-6" />
+            </RouterLink>
+            <RouterLink
+              :to="below.path"
+              :aria-label="`Next character: ${below.name}`"
+              class="down absolute bottom-0 left-358"
+              @pointerenter.once="preload(below)"
+              @focus.once="preload(below)"
+            >
+              <div class="arrow-down drop-shadow-ink-6">
+                <img :src="arrow" alt="" class="h-357 w-56 max-w-none -scale-y-100" />
+              </div>
+            </RouterLink>
           </div>
         </div>
       </div>
@@ -297,7 +349,8 @@ function splitName(element) {
 }
 
 /* The seam leans 12 across for every 64 down. --seam-x is where it meets the
-   bottom of the screen, counted from the center; --edge is half its width. */
+   bottom of the screen, counted from the center; --edge is half its width,
+   and --open widens it while the character changes. */
 .stage {
   --lean: 18.75dvh;
   --seam: calc(50% + var(--seam-x) * var(--px) + var(--shift, 0px));
@@ -335,10 +388,10 @@ function splitName(element) {
 
 .seam {
   clip-path: polygon(
-    calc(var(--seam) + var(--lean) - var(--edge)) 0,
-    calc(var(--seam) + var(--lean) + var(--edge)) 0,
-    calc(var(--seam) + var(--edge)) 100%,
-    calc(var(--seam) - var(--edge)) 100%
+    calc(var(--seam) + var(--lean) - var(--edge) * var(--open, 1)) 0,
+    calc(var(--seam) + var(--lean) + var(--edge) * var(--open, 1)) 0,
+    calc(var(--seam) + var(--edge) * var(--open, 1)) 100%,
+    calc(var(--seam) - var(--edge) * var(--open, 1)) 100%
   );
 }
 
