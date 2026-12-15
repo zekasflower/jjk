@@ -1,0 +1,94 @@
+/* One class per Figma text style, with the same names and sizes. */
+
+/* Desktop */
+@utility type-desktop-second-name {
+  font: 400 170px / normal var(--font-bangers);
+}
+
+@utility type-desktop-kanji {
+  font: 700 60px / normal var(--font-mincho);
+}
+
+@utility type-desktop-header {
+  font: 600 22px / normal var(--font-poppins);
+  letter-spacing: 0.2em;
+}
+
+@utility type-desktop-choose-label {
+  font: 600 20px / normal var(--font-poppins);
+  letter-spacing: 0.2em;
+}
+
+/* Tablet sideways */
+@utility type-tablet-sideways-second-name {
+  font: 400 131px / normal var(--font-bangers);
+}
+
+@utility type-tablet-sideways-kanji {
+  font: 700 42px / normal var(--font-mincho);
+}
+
+@utility type-tablet-sideways-header {
+  font: 600 17px / normal var(--font-poppins);
+  letter-spacing: 0.2em;
+}
+
+@utility type-tablet-sideways-choose-label {
+  font: 600 13px / normal var(--font-poppins);
+  letter-spacing: 0.2em;
+}
+
+/* Tablet */
+@utility type-tablet-second-name {
+  font: 400 100px / normal var(--font-bangers);
+}
+
+@utility type-tablet-kanji {
+  font: 700 35px / normal var(--font-mincho);
+}
+
+@utility type-tablet-header {
+  font: 600 14px / normal var(--font-poppins);
+  letter-spacing: 0.2em;
+}
+
+@utility type-tablet-choose-label {
+  font: 600 14px / normal var(--font-poppins);
+  letter-spacing: 0.2em;
+}
+
+/* Phone */
+@utility type-phone-second-name {
+  font: 400 46px / normal var(--font-bangers);
+}
+
+@utility type-phone-kanji {
+  font: 700 18px / normal var(--font-mincho);
+}
+
+@utility type-phone-header {
+  font: 600 11px / normal var(--font-poppins);
+  letter-spacing: 0.2em;
+}
+
+@utility type-phone-choose-label {
+  font: 600 10px / normal var(--font-poppins);
+  letter-spacing: 0.18em;
+}
+
+/* Character bar */
+@utility type-bar-name {
+  font: 400 44px / normal var(--font-bangers);
+}
+
+@utility type-bar-name-selected {
+  font: 400 54px / normal var(--font-bangers);
+}
+
+@utility type-bar-number {
+  font: 400 28px / normal var(--font-bangers);
+}
+
+@utility type-bar-number-selected {
+  font: 400 34px / normal var(--font-bangers);
+}

@@ -1,0 +1,26 @@
+{
+  "name": "de-jujutsu",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/bangers": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vueuse/core": "^15.1.0",
+    "gsap": "^3.15.1",
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.47",
+    "vue-router": "^5.7.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.1",
+    "vite": "^8.4.3",
+    "vite-imagetools": "^12.0.2"
+  }
+}

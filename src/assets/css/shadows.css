@@ -1,0 +1,19 @@
+/* Hard ink shadows, down and to the right, with no blur. */
+@theme {
+  /* For names: text-shadow-ink-14 */
+  --text-shadow-ink-14: 14px 14px 0 var(--color-ink);
+  --text-shadow-ink-10: 10px 10px 0 var(--color-ink);
+  --text-shadow-ink-8: 8px 8px 0 var(--color-ink);
+  --text-shadow-ink-6: 6px 6px 0 var(--color-ink);
+  --text-shadow-ink-4: 4px 4px 0 var(--color-ink);
+  --text-shadow-ink-3: 3px 3px 0 var(--color-ink);
+
+  /* For the selected character bar and the scroll arrows: drop-shadow-ink-10 */
+  --drop-shadow-ink-10: 10px 10px 0 var(--color-ink);
+  --drop-shadow-ink-6: 6px 6px 0 var(--color-ink);
+
+  /* For the character cut-outs, ink at 90%: drop-shadow-figure-14 */
+  --drop-shadow-figure-14: 14px 14px 0 rgb(20 24 26 / 90%);
+  --drop-shadow-figure-12: 12px 12px 0 rgb(20 24 26 / 90%);
+  --drop-shadow-figure-10: 10px 10px 0 rgb(20 24 26 / 90%);
+}
