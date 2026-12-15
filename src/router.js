@@ -1,7 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import HomePage from '@/pages/HomePage.vue'
+import CharacterPage from '@/pages/CharacterPage.vue'
 
 export default createRouter({
   history: createWebHistory(),
-  routes: [{ path: '/', component: HomePage }],
+  routes: [
+    { path: '/', component: CharacterPage, props: { id: 'itadori' } },
+    { path: '/gojo', component: CharacterPage, props: { id: 'gojo' } },
+  ],
 })

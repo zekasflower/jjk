@@ -1,0 +1,65 @@
+/* Where each character's names and cut-out sit, in Figma pixels.
+   Everything else is in the same place on every screen. */
+[data-character="itadori"] {
+  --big-top: 89.5; --big-left: -13.25; --big-size: 154.6;
+  --small-top: 209.75;
+  --kanji-top: 227.75; --kanji-left: 83.5;
+  --label-top: 263;
+  --figure-bottom: -18; --figure-left: -83; --figure-width: 603; --figure-height: 584;
+
+  @variant tablet {
+    --big-top: 102.75; --big-left: -28.25; --big-size: 327.9;
+    --small-top: 356.5;
+    --kanji-top: 401; --kanji-left: 178;
+    --label-top: 472;
+    --figure-bottom: 0; --figure-left: 199; --figure-width: 727; --figure-height: 704;
+  }
+
+  @variant sideways {
+    --big-top: 101.5; --big-left: -29.25; --big-size: 323.3;
+    --small-top: 349.75;
+    --kanji-top: 414; --kanji-left: 254.25;
+    --label-top: 501;
+    --figure-left: 390; --figure-width: 578.25; --figure-height: 560;
+  }
+
+  @variant desktop {
+    --big-top: 131; --big-left: -37; --big-size: 560;
+    --small-top: 565;
+    --kanji-top: 641; --kanji-left: 330;
+    --label-top: 762;
+    --figure-left: 607; --figure-width: 826; --figure-height: 800;
+  }
+}
+
+[data-character="gojo"] {
+  --big-top: 89.73; --big-left: -16.22; --big-size: 157.08;
+  --small-top: 211.94;
+  --kanji-top: 230.07; --kanji-left: 104.6;
+  --label-top: 265.27;
+  --figure-bottom: 0; --figure-left: -237; --figure-width: 629.25; --figure-height: 516;
+
+  @variant tablet {
+    --big-top: 103.42; --big-left: -34.68; --big-size: 333.18;
+    --small-top: 362.18;
+    --kanji-top: 406.59; --kanji-left: 224;
+    --label-top: 477.59;
+    --figure-left: 5; --figure-width: 771.88; --figure-height: 632.96;
+  }
+
+  @variant sideways {
+    --big-top: 102.13; --big-left: -35.51; --big-size: 328.5;
+    --small-top: 354.34;
+    --kanji-top: 418.47; --kanji-left: 314.23;
+    --label-top: 505.67;
+    --figure-left: 385; --figure-width: 520.18; --figure-height: 426.56;
+  }
+
+  @variant desktop {
+    --big-top: 132; --big-left: -48; --big-size: 569;
+    --small-top: 608;
+    --kanji-top: 684; --kanji-left: 408;
+    --label-top: 805;
+    --figure-left: 601; --figure-width: 839; --figure-height: 688;
+  }
+}

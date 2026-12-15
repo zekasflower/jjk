@@ -5,7 +5,8 @@
 @import "./type.css";
 @import "./shadows.css";
 @import "./shapes.css";
+@import "./characters.css";
 
 body {
-  @apply bg-background font-bangers text-foreground;
+  @apply bg-background font-bangers text-foreground antialiased;
 }

@@ -4,14 +4,15 @@ import CharacterBar from '@/components/CharacterBar.vue'
 import { characters } from '@/data/characters'
 import { gsap, SplitText } from '@/lib/gsap'
 import arrow from '@/assets/arrow.svg'
-import figure from '@/assets/characters/itadori.png?w=800;1400;2076&format=webp&as=srcset'
 
-// Itadori sits in the middle, with the others around him in order.
-const roster = characters.map((_, i) => characters[(i + 5) % 9])
+const props = defineProps({ id: { type: String, required: true } })
 
-// How wide the cut-out is drawn in each layout, so the browser picks the right file.
-const figureSizes =
-  '(min-aspect-ratio: 3/2) 43vw, (min-aspect-ratio: 1/1) 48vw, (min-aspect-ratio: 3/5) 87vw, 153vw'
+const index = characters.findIndex(({ id }) => id === props.id)
+const character = characters[index]
+document.documentElement.dataset.theme = `${character.id}-1`
+
+// The selected character sits in the middle, with the others around in order.
+const roster = characters.map((_, i) => characters[(index + i + 5) % 9])
 
 const stage = useTemplateRef('stage')
 const name = useTemplateRef('name')
@@ -27,9 +28,9 @@ const media = gsap.matchMedia()
 onMounted(async () => {
   // Nothing shows until the fonts and the cut-out are in, so no part pops in late.
   await Promise.allSettled([
-    document.fonts.load('1em Bangers'),
+    document.fonts.load('1em Bangers', character.big + character.small),
     document.fonts.load('600 1em Poppins'),
-    document.fonts.load('700 1em "Shippori Mincho"', '虎杖悠仁'),
+    document.fonts.load('700 1em "Shippori Mincho"', character.kanji),
     cutOut.value.decode(),
   ])
   if (!stage.value) return
@@ -48,7 +49,7 @@ function play() {
   const width = innerWidth
   const lean = innerHeight * 0.1875
   const size = parseFloat(getComputedStyle(name.value).fontSize)
-  const px = size / parseFloat(getComputedStyle(name.value).getPropertyValue('--size'))
+  const px = size / parseFloat(getComputedStyle(name.value).getPropertyValue('--big-size'))
   const split = [name.value, nameReversed.value].map(splitName)
   const find = selector => stage.value.querySelectorAll(selector)
 
@@ -80,7 +81,7 @@ function play() {
       .to([letter, split[1].chars[i]], { x: 0, y: 0, duration: 0.18, ease: 'power3.in' }, `back+=${hit + 0.08}`)
   })
 
-  // Behind the seam, Itadori is built from slices, shot in from below and above
+  // Behind the seam, the character is built from slices, shot in from below and above
   // along the slant. Each one is fired as the seam passes it, and the last ones
   // keep the same pace after the seam has stopped.
   const box = cutOut.value.getBoundingClientRect()
@@ -98,7 +99,7 @@ function play() {
       .from(slice, { x: -side * innerHeight * 0.1875, y: side * innerHeight, duration: 0.3, ease: 'power4.out' }, `back+=${hit}`)
   })
 
-  // Last, his ink shadow snaps out from behind him.
+  // Last, the ink shadow snaps out from behind.
   const depth = parseFloat(getComputedStyle(cutOut.value).getPropertyValue('--shadow')) * px
   tl.set(shadow.value, { visibility: 'visible' }, `back+=${back + 0.35}`)
     .to(shadow.value, { x: depth, y: depth, duration: 0.12, ease: 'power3.in' }, `back+=${back + 0.35}`)
@@ -140,30 +141,30 @@ function splitName(element) {
 </script>
 
 <template>
-  <main ref="stage" class="stage relative h-dvh overflow-hidden whitespace-nowrap" :class="{ invisible: !ready, playing }">
+  <main ref="stage" :data-character="character.id" class="stage relative h-dvh overflow-hidden whitespace-nowrap" :class="{ invisible: !ready, playing }">
     <div class="panel absolute inset-0 bg-accent"></div>
     <div class="seam absolute inset-0 bg-ink"></div>
 
     <!-- The name, then the same name reversed where the panel covers it. -->
     <h1 class="left-of-seam absolute inset-0 uppercase">
       <span class="layout">
-        <span ref="name" class="first-name text-accent">Itadori</span>
-        <span class="second-name text-accent">Yuji</span>
+        <span ref="name" class="big-name text-accent">{{ character.big }}</span>
+        <span class="small-name text-accent">{{ character.small }}</span>
       </span>
     </h1>
     <div aria-hidden="true" class="panel absolute inset-0">
       <p class="layout uppercase">
-        <span ref="nameReversed" class="first-name text-background">Itadori</span>
+        <span ref="nameReversed" class="big-name text-background">{{ character.big }}</span>
       </p>
     </div>
 
     <!-- The shadow and the slices only exist during the entrance. -->
     <div class="layout">
       <template v-if="!done">
-        <img ref="shadow" :srcset="figure" :sizes="figureSizes" alt="" class="cut-out invisible opacity-90 brightness-0 invert-[8%]" />
-        <img v-for="n in 7" :key="n" ref="slices" :srcset="figure" :sizes="figureSizes" alt="" class="cut-out invisible" />
+        <img ref="shadow" :srcset="character.figure" :sizes="character.sizes" alt="" class="cut-out invisible opacity-90 brightness-0 invert-[8%]" />
+        <img v-for="n in 7" :key="n" ref="slices" :srcset="character.figure" :sizes="character.sizes" alt="" class="cut-out invisible" />
       </template>
-      <img ref="cutOut" :srcset="figure" :sizes="figureSizes" alt="Itadori Yuji" class="cut-out with-shadow" />
+      <img ref="cutOut" :srcset="character.figure" :sizes="character.sizes" :alt="character.fullName" class="cut-out with-shadow" />
     </div>
 
     <div class="left-of-seam absolute inset-0 text-foreground/85">
@@ -177,19 +178,17 @@ function splitName(element) {
         >JUJUTSU KAISEN&nbsp; ·&nbsp; SEASON 1 ED1</p>
         <p
           lang="ja"
-          class="absolute text-foreground
-            top-227.75 left-83.5 type-phone-kanji
-            tablet:top-401 tablet:left-178 tablet:type-tablet-kanji
-            sideways:top-414 sideways:left-254.25 sideways:type-tablet-sideways-kanji
-            desktop:top-641 desktop:left-330 desktop:type-desktop-kanji"
-        >虎杖悠仁</p>
+          class="kanji absolute text-foreground
+            type-phone-kanji tablet:type-tablet-kanji
+            sideways:type-tablet-sideways-kanji desktop:type-desktop-kanji"
+        >{{ character.kanji }}</p>
         <p
-          class="absolute
-            top-263 left-20 type-phone-choose-label
-            tablet:top-472 tablet:left-40 tablet:type-tablet-choose-label
-            sideways:top-501 sideways:left-74 sideways:type-tablet-sideways-choose-label
-            desktop:top-762 desktop:left-96 desktop:type-desktop-choose-label"
-        >CHOOSE YOUR CHARACTER&nbsp; ·&nbsp; 01 / 09</p>
+          class="choose-label absolute
+            left-20 type-phone-choose-label
+            tablet:left-40 tablet:type-tablet-choose-label
+            sideways:left-74 sideways:type-tablet-sideways-choose-label
+            desktop:left-96 desktop:type-desktop-choose-label"
+        >CHOOSE YOUR CHARACTER&nbsp; ·&nbsp; {{ character.number }} / 09</p>
       </div>
     </div>
 
@@ -201,9 +200,9 @@ function splitName(element) {
           sideways:bottom-32.75 sideways:left-74 desktop:bottom-42.5 desktop:left-96"
       >
         <ul class="flex items-end gap-[--spacing(7.2)]">
-          <li v-for="n in 8" :key="n" :class="{ 'drop-shadow-[--spacing(4.8)_--spacing(4.8)_0_var(--color-ink)]': n === 1 }">
+          <li v-for="n in character.themes" :key="n" :class="{ 'drop-shadow-[--spacing(4.8)_--spacing(4.8)_0_var(--color-ink)]': n === 1 }">
             <div
-              :data-theme="`itadori-${n}`"
+              :data-theme="`${character.id}-${n}`"
               class="slanted relative bg-ink [--line:--spacing(3.6)]"
               :class="n === 1 ? 'h-[--spacing(105.6)] w-[--spacing(57.6)] [--slant:--spacing(19.2)]' : 'h-[--spacing(76.8)] w-[--spacing(52.8)] [--slant:--spacing(14.4)]'"
             >
@@ -223,13 +222,13 @@ function splitName(element) {
         <div class="roster relative">
           <ol class="flex flex-col gap-16">
             <li
-              v-for="(character, i) in roster"
-              :key="character.id"
+              v-for="(other, i) in roster"
+              :key="other.id"
               :aria-current="i === 4 || undefined"
               class="relative"
               :class="{ '-my-6 -left-299.25 tablet:-left-304.25 sideways:-left-64': i === 4 }"
             >
-              <CharacterBar :character="character" :selected="i === 4" />
+              <CharacterBar :character="other" :selected="i === 4" />
             </li>
           </ol>
 
@@ -254,29 +253,38 @@ function splitName(element) {
   width: calc(var(--layout-width) * var(--px));
 }
 
-.first-name {
-  @apply absolute leading-[0.8]
-    top-89.5 -left-13.25 [--size:154.6] text-shadow-ink-4
-    tablet:top-102.75 tablet:-left-28.25 tablet:[--size:327.9] tablet:text-shadow-ink-8
-    sideways:top-101.5 sideways:-left-29.25 sideways:[--size:323.3]
-    desktop:top-131 desktop:-left-37 desktop:[--size:560] desktop:text-shadow-ink-14;
-  font-size: calc(var(--size) * var(--px));
+/* The numbers for these come from characters.css. */
+.big-name {
+  @apply absolute leading-[0.8] text-shadow-ink-4 tablet:text-shadow-ink-8 desktop:text-shadow-ink-14;
+  top: calc(var(--big-top) * var(--px));
+  left: calc(var(--big-left) * var(--px));
+  font-size: calc(var(--big-size) * var(--px));
 }
 
-.second-name {
+.small-name {
   @apply absolute
-    top-209.75 left-16.5 type-phone-second-name text-shadow-ink-3
-    tablet:top-356.5 tablet:left-32.5 tablet:type-tablet-second-name tablet:text-shadow-ink-6
-    sideways:top-349.75 sideways:left-64 sideways:type-tablet-sideways-second-name sideways:text-shadow-ink-8
-    desktop:top-565 desktop:left-83 desktop:type-desktop-second-name desktop:text-shadow-ink-10;
+    left-16.5 type-phone-second-name text-shadow-ink-3
+    tablet:left-32.5 tablet:type-tablet-second-name tablet:text-shadow-ink-6
+    sideways:left-64 sideways:type-tablet-sideways-second-name sideways:text-shadow-ink-8
+    desktop:left-83 desktop:type-desktop-second-name desktop:text-shadow-ink-10;
+  top: calc(var(--small-top) * var(--px));
+}
+
+.kanji {
+  top: calc(var(--kanji-top) * var(--px));
+  left: calc(var(--kanji-left) * var(--px));
+}
+
+.choose-label {
+  top: calc(var(--label-top) * var(--px));
 }
 
 .cut-out {
-  @apply absolute max-w-none
-    -bottom-18 -left-83 h-584 w-603
-    tablet:bottom-0 tablet:left-199 tablet:h-704 tablet:w-727
-    sideways:left-390 sideways:h-560 sideways:w-578.25
-    desktop:left-607 desktop:h-800 desktop:w-826;
+  @apply absolute max-w-none;
+  bottom: calc(var(--figure-bottom) * var(--px));
+  left: calc(var(--figure-left) * var(--px));
+  width: calc(var(--figure-width) * var(--px));
+  height: calc(var(--figure-height) * var(--px));
 }
 
 .with-shadow {
