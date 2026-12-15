@@ -100,9 +100,11 @@ function play() {
   })
 
   // Last, the ink shadow snaps out from behind.
-  const depth = parseFloat(getComputedStyle(cutOut.value).getPropertyValue('--shadow')) * px
-  tl.set(shadow.value, { visibility: 'visible' }, `back+=${back + 0.35}`)
-    .to(shadow.value, { x: depth, y: depth, duration: 0.12, ease: 'power3.in' }, `back+=${back + 0.35}`)
+  if (shadow.value) {
+    const depth = parseFloat(getComputedStyle(cutOut.value).getPropertyValue('--shadow')) * px
+    tl.set(shadow.value, { visibility: 'visible' }, `back+=${back + 0.35}`)
+      .to(shadow.value, { x: depth, y: depth, duration: 0.12, ease: 'power3.in' }, `back+=${back + 0.35}`)
+  }
 
   // The list slams in from the right, with the selected bar last.
   tl.from(find('.roster li:not([aria-current])'), { x: width * 0.5, duration: 0.35, ease: 'power4.out', stagger: 0.035 }, 'back+=0.45')
@@ -161,10 +163,10 @@ function splitName(element) {
     <!-- The shadow and the slices only exist during the entrance. -->
     <div class="layout">
       <template v-if="!done">
-        <img ref="shadow" :srcset="character.figure" :sizes="character.sizes" alt="" class="cut-out invisible opacity-90 brightness-0 invert-[8%]" />
+        <img v-if="!character.noShadow" ref="shadow" :srcset="character.figure" :sizes="character.sizes" alt="" class="cut-out invisible opacity-90 brightness-0 invert-[8%]" />
         <img v-for="n in 7" :key="n" ref="slices" :srcset="character.figure" :sizes="character.sizes" alt="" class="cut-out invisible" />
       </template>
-      <img ref="cutOut" :srcset="character.figure" :sizes="character.sizes" :alt="character.fullName" class="cut-out with-shadow" />
+      <img ref="cutOut" :srcset="character.figure" :sizes="character.sizes" :alt="character.fullName" class="cut-out whole" :class="{ 'with-shadow': !character.noShadow }" />
     </div>
 
     <div class="left-of-seam absolute inset-0 text-foreground/85">
@@ -323,7 +325,7 @@ function splitName(element) {
   clip-path: polygon(0 0, calc(var(--seam) + var(--lean)) 0, var(--seam) 100%, 0 100%);
 }
 
-.playing .with-shadow {
+.playing .whole {
   visibility: hidden;
 }
 

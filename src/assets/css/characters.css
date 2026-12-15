@@ -63,3 +63,243 @@
     --figure-left: 601; --figure-width: 839; --figure-height: 688;
   }
 }
+
+[data-character="inumaki"] {
+  --big-top: 90.55; --big-left: -13.18; --big-size: 141.9;
+  --small-top: 200.77;
+  --kanji-top: 218.9; --kanji-left: 101.6;
+  --label-top: 254.1;
+  --figure-bottom: 0; --figure-left: -55; --figure-width: 432.89; --figure-height: 584;
+
+  @variant tablet {
+    --big-top: 105.17; --big-left: -28.24; --big-size: 300.97;
+    --small-top: 337.94;
+    --kanji-top: 382.35; --kanji-left: 217;
+    --label-top: 453.35;
+    --figure-left: 90; --figure-width: 533.7; --figure-height: 720;
+  }
+
+  @variant sideways {
+    --big-top: 103.86; --big-left: -29.16; --big-size: 296.74;
+    --small-top: 330.07;
+    --kanji-top: 394.2; --kanji-left: 306.23;
+    --label-top: 481.4;
+    --figure-left: 425; --figure-width: 415.1; --figure-height: 560;
+  }
+
+  @variant desktop {
+    --big-top: 135; --big-left: -37; --big-size: 514;
+    --small-top: 532;
+    --kanji-top: 608; --kanji-left: 397;
+    --label-top: 729;
+    --figure-left: 824; --figure-width: 593; --figure-height: 800;
+  }
+}
+
+[data-character="nanami"] {
+  --big-top: 90.83; --big-left: -14.84; --big-size: 152.67;
+  --small-top: 209.04;
+  --kanji-top: 227.17; --kanji-left: 120.6;
+  --label-top: 262.37;
+  --figure-bottom: -8; --figure-left: -139; --figure-width: 568.8; --figure-height: 576;
+
+  @variant tablet {
+    --big-top: 105.76; --big-left: -31.75; --big-size: 323.81;
+    --small-top: 356.52;
+    --kanji-top: 400.93; --kanji-left: 259;
+    --label-top: 471.93;
+    --figure-bottom: 0; --figure-left: 124; --figure-width: 695.2; --figure-height: 704;
+  }
+
+  @variant sideways {
+    --big-top: 104.44; --big-left: -32.62; --big-size: 319.26;
+    --small-top: 348.65;
+    --kanji-top: 412.78; --kanji-left: 361.23;
+    --label-top: 499.98;
+    --figure-left: 385; --figure-width: 521.4; --figure-height: 528;
+  }
+
+  @variant desktop {
+    --big-top: 136; --big-left: -43; --big-size: 553;
+    --small-top: 564;
+    --kanji-top: 640; --kanji-left: 468;
+    --label-top: 761;
+    --figure-left: 650; --figure-width: 790; --figure-height: 800;
+  }
+}
+
+[data-character="todo"] {
+  --big-top: 89.45; --big-left: -30.02; --big-size: 176.69;
+  --small-top: 226.66;
+  --kanji-top: 244.79; --kanji-left: 76.6;
+  --label-top: 279.99;
+  --figure-bottom: -6; --figure-left: -32; --figure-width: 468.72; --figure-height: 389.98;
+
+  @variant tablet {
+    --big-top: 102.83; --big-left: -63.95; --big-size: 374.75;
+    --small-top: 394.59;
+    --kanji-top: 439.01; --kanji-left: 163;
+    --label-top: 510.01;
+    --figure-bottom: 0; --figure-left: -2; --figure-width: 718.2; --figure-height: 597.55;
+  }
+
+  @variant sideways {
+    --big-top: 101.55; --big-left: -64.38; --big-size: 369.49;
+    --small-top: 386.76;
+    --kanji-top: 450.89; --kanji-left: 234.23;
+    --label-top: 538.09;
+    --figure-left: 415; --figure-width: 483.84; --figure-height: 402.56;
+  }
+
+  @variant desktop {
+    --big-top: 131; --big-left: -98; --big-size: 640;
+    --small-top: 629;
+    --kanji-top: 705; --kanji-left: 304;
+    --label-top: 826;
+    --figure-left: 685; --figure-width: 756; --figure-height: 629;
+  }
+}
+
+[data-character="maki"] {
+  --big-top: 89.73; --big-left: -15.39; --big-size: 176.69;
+  --small-top: 226.94;
+  --kanji-top: 245.07; --kanji-left: 103.6;
+  --label-top: 280.27;
+  --figure-bottom: 0; --figure-left: -393; --figure-width: 756.9; --figure-height: 482.4;
+
+  @variant tablet {
+    --big-top: 103.42; --big-left: -32.92; --big-size: 374.75;
+    --small-top: 395.18;
+    --kanji-top: 439.59; --kanji-left: 222;
+    --label-top: 510.59;
+    --figure-left: -175; --figure-width: 908.28; --figure-height: 578.88;
+  }
+
+  @variant sideways {
+    --big-top: 102.13; --big-left: -33.78; --big-size: 369.49;
+    --small-top: 387.34;
+    --kanji-top: 451.47; --kanji-left: 312.23;
+    --label-top: 538.67;
+    --figure-left: 330; --figure-width: 588.7; --figure-height: 375.2;
+  }
+
+  @variant desktop {
+    --big-top: 132; --big-left: -45; --big-size: 640;
+    --small-top: 630;
+    --kanji-top: 706; --kanji-left: 405;
+    --label-top: 827;
+    --figure-left: 600; --figure-width: 841; --figure-height: 536;
+  }
+}
+
+[data-character="panda"] {
+  --big-top: 89.73; --big-left: -13.46; --big-size: 176.69;
+  --small-top: 226.94;
+  --kanji-top: 245.07; --kanji-left: 127.6;
+  --label-top: 280.27;
+  --figure-bottom: -48; --figure-left: -14; --figure-width: 497.8; --figure-height: 608;
+
+  @variant tablet {
+    --big-top: 103.42; --big-left: -28.82; --big-size: 374.75;
+    --small-top: 395.18;
+    --kanji-top: 439.59; --kanji-left: 273;
+    --label-top: 510.59;
+    --figure-bottom: 0; --figure-left: 60; --figure-width: 576.4; --figure-height: 704;
+  }
+
+  @variant sideways {
+    --big-top: 102.13; --big-left: -29.74; --big-size: 369.49;
+    --small-top: 387.34;
+    --kanji-top: 451.47; --kanji-left: 379.23;
+    --label-top: 538.67;
+    --figure-left: 472; --figure-width: 458.5; --figure-height: 560;
+  }
+
+  @variant desktop {
+    --big-top: 132; --big-left: -38; --big-size: 640;
+    --small-top: 630;
+    --kanji-top: 706; --kanji-left: 492;
+    --label-top: 827;
+    --figure-left: 693; --figure-width: 655; --figure-height: 800;
+  }
+}
+
+[data-character="nobara"] {
+  --big-top: 89.73; --big-left: -14.84; --big-size: 128.1;
+  --small-top: 187.94;
+  --kanji-top: 206.07; --kanji-left: 148.6;
+  --label-top: 241.27;
+  --figure-bottom: -10; --figure-left: -44; --figure-width: 513.19; --figure-height: 584;
+
+  @variant tablet {
+    --big-top: 103.42; --big-left: -31.75; --big-size: 271.7;
+    --small-top: 312.18;
+    --kanji-top: 356.59; --kanji-left: 319;
+    --label-top: 427.59;
+    --figure-bottom: 0; --figure-left: 100; --figure-width: 618.64; --figure-height: 704;
+  }
+
+  @variant sideways {
+    --big-top: 102.13; --big-left: -32.62; --big-size: 267.88;
+    --small-top: 307.89;
+    --kanji-top: 357.3; --kanji-left: 353.13;
+    --label-top: 423.3;
+    --figure-left: 414; --figure-width: 492.1; --figure-height: 560;
+  }
+
+  @variant desktop {
+    --big-top: 132; --big-left: -43; --big-size: 464;
+    --small-top: 489;
+    --kanji-top: 565; --kanji-left: 570;
+    --label-top: 686;
+    --figure-left: 729; --figure-width: 703; --figure-height: 800;
+  }
+}
+
+/* Only on sideways tablets, her second name and kanji are smaller than everyone else's. */
+main[data-character="nobara"] {
+  @variant sideways {
+    @variant not-desktop {
+      .small-name {
+        left: --spacing(66.5);
+        font-size: --spacing(100);
+      }
+
+      .kanji {
+        font-size: --spacing(32);
+      }
+    }
+  }
+}
+
+[data-character="megumi"] {
+  --big-top: 89.73; --big-left: -14.56; --big-size: 109.88;
+  --small-top: 173.94;
+  --kanji-top: 192.07; --kanji-left: 148.6;
+  --label-top: 227.27;
+  --figure-bottom: 0; --figure-left: 12; --figure-width: 256.12; --figure-height: 608;
+
+  @variant tablet {
+    --big-top: 103.42; --big-left: -31.16; --big-size: 233.05;
+    --small-top: 281.18;
+    --kanji-top: 325.59; --kanji-left: 320;
+    --label-top: 396.59;
+    --figure-left: 285; --figure-width: 310.04; --figure-height: 736;
+  }
+
+  @variant sideways {
+    --big-top: 102.13; --big-left: -32.05; --big-size: 229.77;
+    --small-top: 275.34;
+    --kanji-top: 339.47; --kanji-left: 440.23;
+    --label-top: 426.67;
+    --figure-left: 580; --figure-width: 235.9; --figure-height: 560;
+  }
+
+  @variant desktop {
+    --big-top: 132; --big-left: -42; --big-size: 398;
+    --small-top: 436;
+    --kanji-top: 512; --kanji-left: 571;
+    --label-top: 633;
+    --figure-left: 852; --figure-width: 337; --figure-height: 800;
+  }
+}
