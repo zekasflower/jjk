@@ -1,0 +1,20 @@
+/* The slanted box of the color swatches and character bars.
+   --slant is how far it leans, --line is the ink outline drawn inside it. */
+@utility slanted {
+  clip-path: polygon(
+    var(--slant) 0,
+    100% 0,
+    calc(100% - var(--slant)) 100%,
+    0 100%
+  );
+}
+
+/* The same shape, smaller by one outline on every side. */
+@utility slanted-inside {
+  clip-path: polygon(
+    calc(var(--slant) + var(--line) * 0.83) var(--line),
+    calc(100% - var(--line) * 1.205) var(--line),
+    calc(100% - var(--slant) - var(--line) * 0.83) calc(100% - var(--line)),
+    calc(var(--line) * 1.205) calc(100% - var(--line))
+  );
+}

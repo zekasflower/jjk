@@ -1,19 +1,19 @@
 /* Hard ink shadows, down and to the right, with no blur. */
-@theme {
+@theme inline {
   /* For names: text-shadow-ink-14 */
-  --text-shadow-ink-14: 14px 14px 0 var(--color-ink);
-  --text-shadow-ink-10: 10px 10px 0 var(--color-ink);
-  --text-shadow-ink-8: 8px 8px 0 var(--color-ink);
-  --text-shadow-ink-6: 6px 6px 0 var(--color-ink);
-  --text-shadow-ink-4: 4px 4px 0 var(--color-ink);
-  --text-shadow-ink-3: 3px 3px 0 var(--color-ink);
+  --text-shadow-ink-14: --spacing(14) --spacing(14) 0 var(--color-ink);
+  --text-shadow-ink-10: --spacing(10) --spacing(10) 0 var(--color-ink);
+  --text-shadow-ink-8: --spacing(8) --spacing(8) 0 var(--color-ink);
+  --text-shadow-ink-6: --spacing(6) --spacing(6) 0 var(--color-ink);
+  --text-shadow-ink-4: --spacing(4) --spacing(4) 0 var(--color-ink);
+  --text-shadow-ink-3: --spacing(3) --spacing(3) 0 var(--color-ink);
 
   /* For the selected character bar and the scroll arrows: drop-shadow-ink-10 */
-  --drop-shadow-ink-10: 10px 10px 0 var(--color-ink);
-  --drop-shadow-ink-6: 6px 6px 0 var(--color-ink);
+  --drop-shadow-ink-10: --spacing(10) --spacing(10) 0 var(--color-ink);
+  --drop-shadow-ink-6: --spacing(6) --spacing(6) 0 var(--color-ink);
 
   /* For the character cut-outs, ink at 90%: drop-shadow-figure-14 */
-  --drop-shadow-figure-14: 14px 14px 0 rgb(20 24 26 / 90%);
-  --drop-shadow-figure-12: 12px 12px 0 rgb(20 24 26 / 90%);
-  --drop-shadow-figure-10: 10px 10px 0 rgb(20 24 26 / 90%);
+  --drop-shadow-figure-14: --spacing(14) --spacing(14) 0 rgb(20 24 26 / 90%);
+  --drop-shadow-figure-12: --spacing(12) --spacing(12) 0 rgb(20 24 26 / 90%);
+  --drop-shadow-figure-10: --spacing(10) --spacing(10) 0 rgb(20 24 26 / 90%);
 }

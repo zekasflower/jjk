@@ -1,9 +1,11 @@
 @import "tailwindcss";
 @import "./fonts.css";
+@import "./layouts.css";
 @import "./colors.css";
 @import "./type.css";
 @import "./shadows.css";
+@import "./shapes.css";
 
 body {
-  @apply bg-background font-bangers text-accent;
+  @apply bg-background font-bangers text-foreground;
 }

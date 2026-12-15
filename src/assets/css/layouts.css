@@ -1,0 +1,32 @@
+/* The four Figma layouts, picked by the shape of the window.
+   No prefix is the phone; then tablet:, sideways: and desktop:. */
+@custom-variant tablet (@media (min-aspect-ratio: 3/5));
+@custom-variant sideways (@media (min-aspect-ratio: 1/1));
+@custom-variant desktop (@media (min-aspect-ratio: 3/2));
+
+/* --px is one Figma pixel, scaled so the whole layout fits the window. */
+:root {
+  --layout-width: 393;
+  --layout-height: 852;
+  --px: min(100vw / var(--layout-width), 100dvh / var(--layout-height));
+
+  @variant tablet {
+    --layout-width: 834;
+    --layout-height: 1194;
+  }
+
+  @variant sideways {
+    --layout-width: 1194;
+    --layout-height: 834;
+  }
+
+  @variant desktop {
+    --layout-width: 1920;
+    --layout-height: 1080;
+  }
+}
+
+/* Spacing classes count in Figma pixels: left-96 is 96 px in the design. */
+@theme {
+  --spacing: var(--px);
+}
