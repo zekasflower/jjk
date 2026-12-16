@@ -1,24 +1,28 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import CharacterBar from '@/components/CharacterBar.vue'
 import { characters } from '@/data/characters'
 import { cutOpen } from '@/lib/cutOpen'
 import { gsap, SplitText } from '@/lib/gsap'
+import { pickedColors } from '@/lib/pickedColors'
+import { useKeys } from '@/lib/useKeys'
+import { useRoll } from '@/lib/useRoll'
+import { useSwipes } from '@/lib/useSwipes'
 import arrow from '@/assets/arrow.svg'
 
 const props = defineProps({
   id: { type: String, required: true },
   entrance: Boolean,
 })
-const emit = defineEmits(['ready'])
+const emit = defineEmits(['ready', 'skip'])
 
 const index = characters.findIndex(({ id }) => id === props.id)
 const character = characters[index]
 
 // Everything behind the character is a layer of one color theme. A picked color opens
 // as a new layer on top, and the ones under it go once it covers them.
-const layers = ref([{ id: 0, color: 1 }])
+const layers = ref([{ id: 0, color: pickedColors.value[character.id] ?? 1 }])
 const color = computed(() => layers.value.at(-1).color)
 const theme = computed(() => `${character.id}-${color.value}`)
 
@@ -33,7 +37,7 @@ const shadow = useTemplateRef('shadow')
 const slices = useTemplateRef('slices')
 const ready = ref(false)
 const playing = ref(false)
-const done = ref(false)
+const done = ref(!props.entrance) // the pieces it is cut into are only there until then
 const media = gsap.matchMedia()
 let entrance
 
@@ -51,7 +55,37 @@ onMounted(async () => {
   if (props.entrance) media.add('(prefers-reduced-motion: no-preference)', play)
   await nextTick()
   takeOver()
+  preload(above)
+  preload(below)
 })
+
+const router = useRouter()
+useKeys({
+  ArrowUp: () => router.push(above.path),
+  ArrowDown: () => router.push(below.path),
+  ArrowLeft: () => stepColor(-1),
+  ArrowRight: () => stepColor(1),
+  // 1 is Itadori, 9 is Megumi.
+  ...Object.fromEntries(characters.map(({ path }, i) => [i + 1, () => router.push(path)])),
+})
+
+// Swiping up or down rolls the list of names, and the screen only changes on letting go.
+const { rolling, picked, ...roll } = useRoll(useTemplateRef('list'), (i, way) => {
+  stage.value.dataset.rolled = way
+  router.push(roster[i].path)
+})
+useSwipes({
+  ...roll,
+  grab() {
+    if (!ready.value) return false
+    emit('skip')
+    if (playing.value) settle()
+    roll.grab()
+    return true
+  },
+  side: stepColor,
+})
+watch(picked, i => preload(roster[i]))
 
 // Leaving in the middle of an animation skips to its end, so the switch starts
 // from a whole screen.
@@ -68,7 +102,8 @@ function takeOver() {
   emit('ready', stage.value)
 }
 
-// Loads the cut-out as soon as someone points at a name, so the click feels instant.
+// Loads a cut-out before it is asked for, so the switch feels instant: the ones above
+// and below right away, and the others when someone points at their name.
 function preload({ sizes, figure }) {
   Object.assign(new Image(), { sizes, srcset: figure })
 }
@@ -82,10 +117,12 @@ function settle() {
 // Quick clicks each open their own layer, so several can be running at once.
 async function pick(next, swatch) {
   if (next === color.value) return
+  emit('skip')
   if (playing.value) await settle()
 
   const id = layers.value.at(-1).id + 1
   layers.value.push({ id, color: next })
+  pickedColors.value[character.id] = next
   document.documentElement.dataset.theme = theme.value
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return settle()
 
@@ -94,6 +131,15 @@ async function pick(next, swatch) {
   cutOpen(opening, swatch).then(() => {
     layers.value = layers.value.filter(layer => layer.id >= id)
   })
+}
+
+// The next or the previous color, going around at the ends.
+function stepColor(by) {
+  if (!ready.value) return
+  const swatches = stage.value.querySelectorAll('.picker button')
+  const next = (color.value - 1 + by + swatches.length) % swatches.length
+  if (document.activeElement.closest('.picker')) swatches[next].focus()
+  pick(next + 1, swatches[next])
 }
 
 // The panel cuts in from the right with the name reversed on it, covers the
@@ -234,20 +280,23 @@ function splitName(element) {
                 top-62 left-20 type-phone-header
                 tablet:top-58 tablet:left-40 tablet:type-tablet-header
                 sideways:top-44.75 sideways:left-74 sideways:type-tablet-sideways-header
-                desktop:top-58 desktop:left-96 desktop:type-desktop-header"
+                desktop:top-58 desktop:left-96 desktop:type-desktop-header
+                phone-sideways:top-17 phone-sideways:left-60 phone-sideways:type-phone-sideways-header"
             >JUJUTSU KAISEN&nbsp; ·&nbsp; SEASON 1 ED1</p>
             <p
               lang="ja"
               class="kanji absolute text-foreground
                 type-phone-kanji tablet:type-tablet-kanji
-                sideways:type-tablet-sideways-kanji desktop:type-desktop-kanji"
+                sideways:type-tablet-sideways-kanji desktop:type-desktop-kanji
+                phone-sideways:type-phone-sideways-kanji"
             >{{ character.kanji }}</p>
             <p
               class="choose-label absolute
                 left-20 type-phone-choose-label
                 tablet:left-40 tablet:type-tablet-choose-label
                 sideways:left-74 sideways:type-tablet-sideways-choose-label
-                desktop:left-96 desktop:type-desktop-choose-label"
+                desktop:left-96 desktop:type-desktop-choose-label
+                phone-sideways:left-60 phone-sideways:type-phone-sideways-choose-label"
             >CHOOSE YOUR CHARACTER&nbsp; ·&nbsp; {{ character.number }} / 09</p>
           </div>
         </div>
@@ -263,11 +312,13 @@ function splitName(element) {
       <img ref="cutOut" :srcset="character.figure" :sizes="character.sizes" :alt="character.fullName" decoding="sync" class="cut-out whole" :class="{ 'with-shadow': !character.noShadow }" />
     </div>
 
-    <div class="layout">
+    <!-- Mouse clicks leave the focus alone, or its outline would show on the next key press. -->
+    <div class="layout" @mousedown.prevent>
       <div
         class="picker absolute
           bottom-40 left-20 tablet:bottom-48 tablet:left-40
-          sideways:bottom-32.75 sideways:left-74 desktop:bottom-42.5 desktop:left-96"
+          sideways:bottom-32.75 sideways:left-74 desktop:bottom-42.5 desktop:left-96
+          phone-sideways:bottom-22 phone-sideways:left-60"
       >
         <ul aria-label="Colors" class="flex items-end gap-[--spacing(7.2)]">
           <li
@@ -301,9 +352,10 @@ function splitName(element) {
       <div
         class="absolute top-1/2
           left-336 -mt-188 tablet:left-750 tablet:-mt-207
-          sideways:left-857.25 sideways:-mt-327.5 desktop:left-1484 desktop:-mt-424"
+          sideways:left-857.25 sideways:-mt-327.5 desktop:left-1484 desktop:-mt-424
+          phone-sideways:left-625.5 phone-sideways:-mt-212"
       >
-        <div class="roster relative">
+        <div ref="list" class="roster relative" :class="{ rolling }">
           <ol class="flex flex-col gap-16">
             <li
               v-for="(other, i) in roster"
@@ -311,23 +363,21 @@ function splitName(element) {
               :aria-current="i === 4 || undefined"
               :tabindex="i === 4 ? -1 : undefined"
               class="relative"
-              :class="{ '-my-6 -left-299.25 tablet:-left-304.25 sideways:-left-64': i === 4 }"
+              :class="{ '-my-6 -left-299.25 tablet:-left-304.25 sideways:-left-64 phone-sideways:-left-66': i === picked }"
             >
-              <CharacterBar v-if="i === 4" :character="other" selected />
+              <CharacterBar v-if="i === 4" :character="other" :selected="i === picked" />
               <RouterLink v-else :to="other.path" class="block" @pointerenter.once="preload(other)" @focus.once="preload(other)">
-                <CharacterBar :character="other" />
+                <CharacterBar :character="other" :selected="i === picked" />
               </RouterLink>
             </li>
           </ol>
 
           <!-- The links stay still while the arrows shoot out, so they can be clicked right away. -->
-          <div class="hidden sideways:block">
+          <div class="hidden sideways:block phone-sideways:hidden">
             <RouterLink
               :to="above.path"
               :aria-label="`Previous character: ${above.name}`"
               class="up absolute top-0 left-358"
-              @pointerenter.once="preload(above)"
-              @focus.once="preload(above)"
             >
               <img :src="arrow" alt="" class="arrow-up h-357 w-56 max-w-none drop-shadow-ink-6" />
             </RouterLink>
@@ -335,8 +385,6 @@ function splitName(element) {
               :to="below.path"
               :aria-label="`Next character: ${below.name}`"
               class="down absolute bottom-0 left-358"
-              @pointerenter.once="preload(below)"
-              @focus.once="preload(below)"
             >
               <div class="arrow-down drop-shadow-ink-6">
                 <img :src="arrow" alt="" class="h-357 w-56 max-w-none -scale-y-100" />
@@ -360,7 +408,7 @@ function splitName(element) {
 
 /* The numbers for these come from characters.css. */
 .big-name {
-  @apply absolute leading-[0.8] text-shadow-ink-4 tablet:text-shadow-ink-8 desktop:text-shadow-ink-14;
+  @apply absolute leading-[0.8] text-shadow-ink-4 tablet:text-shadow-ink-8 desktop:text-shadow-ink-14 phone-sideways:text-shadow-ink-6;
   top: calc(var(--big-top) * var(--px));
   left: calc(var(--big-left) * var(--px));
   font-size: calc(var(--big-size) * var(--px));
@@ -371,7 +419,8 @@ function splitName(element) {
     left-16.5 type-phone-second-name text-shadow-ink-3
     tablet:left-32.5 tablet:type-tablet-second-name tablet:text-shadow-ink-6
     sideways:left-64 sideways:type-tablet-sideways-second-name sideways:text-shadow-ink-8
-    desktop:left-83 desktop:type-desktop-second-name desktop:text-shadow-ink-10;
+    desktop:left-83 desktop:type-desktop-second-name desktop:text-shadow-ink-10
+    phone-sideways:left-56 phone-sideways:type-phone-sideways-second-name phone-sideways:text-shadow-ink-4;
   top: calc(var(--small-top) * var(--px));
 }
 
@@ -396,7 +445,8 @@ function splitName(element) {
   @apply [--shadow:10] drop-shadow-figure-10
     tablet:[--shadow:12] tablet:drop-shadow-figure-12
     sideways:[--shadow:10] sideways:drop-shadow-figure-10
-    desktop:[--shadow:14] desktop:drop-shadow-figure-14;
+    desktop:[--shadow:14] desktop:drop-shadow-figure-14
+    phone-sideways:[--shadow:10] phone-sideways:drop-shadow-figure-10;
 }
 
 /* The seam leans 12 across for every 64 down. --seam-x is where it meets the
@@ -421,6 +471,11 @@ function splitName(element) {
   @variant desktop {
     --seam-x: 137.5;
     --edge: --spacing(7);
+  }
+
+  @variant phone-sideways {
+    --seam-x: 42;
+    --edge: --spacing(3.05);
   }
 }
 
@@ -471,12 +526,30 @@ function splitName(element) {
   }
 
   .big-name {
-    transform: translate(calc(var(--high) * 0.1875), calc(var(--high) * -1));
+    --up: var(--high);
+    transform: translate(calc(var(--up) * 0.1875), calc(var(--up) * -1));
+
+    /* Here the line above the name is closer. */
+    @variant phone-sideways {
+      --up: calc(var(--high) / 2);
+    }
   }
 }
 
-/* The picked swatch snaps up, and the last one back down. */
-.snap {
+/* While the list rolls with the finger, the name in the middle snaps out, and the last
+   one back in. */
+.rolling li {
+  @apply transition-[left,margin];
+}
+
+.rolling li :deep(*) {
+  @apply transition-all;
+}
+
+/* The same snap for the picked swatch and the last one. */
+.snap,
+.rolling li,
+.rolling li :deep(*) {
   @apply duration-120 ease-[cubic-bezier(0.2,1,0.3,1)] motion-reduce:transition-none;
 }
 
@@ -487,6 +560,7 @@ function splitName(element) {
   @variant tablet { --scale: 0.8; }
   @variant sideways { --scale: 0.7722; }
   @variant desktop { --scale: 1; }
+  @variant phone-sideways { --scale: 0.72; }
 }
 
 .roster {
@@ -495,6 +569,7 @@ function splitName(element) {
   @variant tablet { --scale: 0.7; }
   @variant sideways { --scale: 0.7722; }
   @variant desktop { --scale: 1; }
+  @variant phone-sideways { --scale: 0.5; }
 }
 
 .picker > *,

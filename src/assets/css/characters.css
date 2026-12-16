@@ -30,6 +30,14 @@
     --label-top: 762;
     --figure-left: 607; --figure-width: 826; --figure-height: 800;
   }
+
+  @variant phone-sideways {
+    --big-top: 40; --big-left: 45; --big-size: 200;
+    --small-top: 195;
+    --kanji-top: 216; --kanji-left: 132;
+    --label-top: 255;
+    --figure-left: 338; --figure-width: 286; --figure-height: 277;
+  }
 }
 
 [data-character="gojo"] {
@@ -61,6 +69,14 @@
     --kanji-top: 684; --kanji-left: 408;
     --label-top: 805;
     --figure-left: 601; --figure-width: 839; --figure-height: 688;
+  }
+
+  @variant phone-sideways {
+    --big-top: 40; --big-left: 41.15; --big-size: 203;
+    --small-top: 198;
+    --kanji-top: 219; --kanji-left: 155;
+    --label-top: 258;
+    --figure-left: 352; --figure-width: 274; --figure-height: 224.69;
   }
 }
 
@@ -94,6 +110,14 @@
     --label-top: 729;
     --figure-left: 824; --figure-width: 593; --figure-height: 800;
   }
+
+  @variant phone-sideways {
+    --big-top: 40; --big-left: 45; --big-size: 184;
+    --small-top: 186;
+    --kanji-top: 207; --kanji-left: 152;
+    --label-top: 246;
+    --figure-left: 410; --figure-width: 212; --figure-height: 286;
+  }
 }
 
 [data-character="nanami"] {
@@ -125,6 +149,14 @@
     --kanji-top: 640; --kanji-left: 468;
     --label-top: 761;
     --figure-left: 650; --figure-width: 790; --figure-height: 800;
+  }
+
+  @variant phone-sideways {
+    --big-top: 40; --big-left: 43; --big-size: 197;
+    --small-top: 193;
+    --kanji-top: 214; --kanji-left: 174;
+    --label-top: 253;
+    --figure-left: 342; --figure-width: 278; --figure-height: 281.52;
   }
 }
 
@@ -158,6 +190,14 @@
     --label-top: 826;
     --figure-left: 685; --figure-width: 756; --figure-height: 629;
   }
+
+  @variant phone-sideways {
+    --big-top: 40; --big-left: 25.33; --big-size: 206;
+    --small-top: 200;
+    --kanji-top: 221; --kanji-left: 124;
+    --label-top: 260;
+    --figure-left: 356; --figure-width: 258; --figure-height: 214.66;
+  }
 }
 
 [data-character="maki"] {
@@ -189,6 +229,14 @@
     --kanji-top: 706; --kanji-left: 405;
     --label-top: 827;
     --figure-left: 600; --figure-width: 841; --figure-height: 536;
+  }
+
+  @variant phone-sideways {
+    --big-top: 40; --big-left: 42.39; --big-size: 206;
+    --small-top: 200;
+    --kanji-top: 221; --kanji-left: 155;
+    --label-top: 260;
+    --figure-left: 332; --figure-width: 288; --figure-height: 183.55;
   }
 }
 
@@ -222,6 +270,14 @@
     --label-top: 827;
     --figure-left: 693; --figure-width: 655; --figure-height: 800;
   }
+
+  @variant phone-sideways {
+    --big-top: 40; --big-left: 44.64; --big-size: 206;
+    --small-top: 200;
+    --kanji-top: 221; --kanji-left: 181;
+    --label-top: 260;
+    --figure-left: 372; --figure-width: 236; --figure-height: 288.24;
+  }
 }
 
 [data-character="nobara"] {
@@ -253,6 +309,14 @@
     --kanji-top: 565; --kanji-left: 570;
     --label-top: 686;
     --figure-left: 729; --figure-width: 703; --figure-height: 800;
+  }
+
+  @variant phone-sideways {
+    --big-top: 40; --big-left: 43; --big-size: 165;
+    --small-top: 173;
+    --kanji-top: 194; --kanji-left: 205;
+    --label-top: 233;
+    --figure-left: 358; --figure-width: 240; --figure-height: 273.12;
   }
 }
 
@@ -301,5 +365,13 @@ main[data-character="nobara"] {
     --kanji-top: 512; --kanji-left: 571;
     --label-top: 633;
     --figure-left: 852; --figure-width: 337; --figure-height: 800;
+  }
+
+  @variant phone-sideways {
+    --big-top: 40; --big-left: 43.29; --big-size: 142;
+    --small-top: 157;
+    --kanji-top: 178; --kanji-left: 205;
+    --label-top: 217;
+    --figure-left: 440; --figure-width: 128; --figure-height: 303.86;
   }
 }

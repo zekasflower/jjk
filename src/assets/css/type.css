@@ -76,6 +76,25 @@
   letter-spacing: 0.18em;
 }
 
+/* Phone sideways */
+@utility type-phone-sideways-second-name {
+  font: 400 --spacing(52) / normal var(--font-bangers);
+}
+
+@utility type-phone-sideways-kanji {
+  font: 700 --spacing(19) / normal var(--font-mincho);
+}
+
+@utility type-phone-sideways-header {
+  font: 600 --spacing(12) / normal var(--font-poppins);
+  letter-spacing: 0.2em;
+}
+
+@utility type-phone-sideways-choose-label {
+  font: 600 --spacing(12) / normal var(--font-poppins);
+  letter-spacing: 0.18em;
+}
+
 /* Character bar */
 @utility type-bar-name {
   font: 400 --spacing(44) / normal var(--font-bangers);

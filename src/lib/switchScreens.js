@@ -12,8 +12,11 @@ export function switchScreens(from, to) {
   const steps = (place(to) - place(from) + 13) % 9 - 4
   if (!steps || matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
+  // A list rolled by hand (useRoll.js) is already there, and may have gone the long way.
+  const rolled = Number(from.dataset.rolled ?? 0)
+
   // The right half goes the same way as the list, and the left half the other way.
-  const way = Math.sign(steps)
+  const way = rolled || Math.sign(steps)
   const copies = to.cloneNode(false)
   copies.classList.add('switch')
   copies.inert = true
@@ -41,7 +44,9 @@ export function switchScreens(from, to) {
   bars.forEach(({ bar, x, y, scaleX, scaleY, around }, i) => {
     const size = { x, scaleX, scaleY }
     const inPlace = { x: 0, scaleX: 1, scaleY: 1, duration: 0.1 }
-    if (around) {
+    if (rolled) {
+      tl.fromTo(bar, { ...size, y }, { ...inPlace, y: 0, ease: 'power4.out' }, 0)
+    } else if (around) {
       // It went off one end of the list, so it comes back in at the other.
       const away = innerWidth - bar.getBoundingClientRect().left
       tl.fromTo(bar, { x: 0, y }, { x: away, duration: 0.14, ease: 'power2.in' }, 0)

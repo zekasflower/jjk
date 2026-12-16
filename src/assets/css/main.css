@@ -8,6 +8,8 @@
 @import "./characters.css";
 @import "./switch.css";
 
+/* Swipes change the character and the color (useSwipes.js), so the browser only gets
+   to zoom: no bouncing, and no reload on a pull down. */
 body {
-  @apply bg-background font-bangers text-foreground antialiased;
+  @apply min-h-dvh touch-pinch-zoom bg-background font-bangers text-foreground antialiased;
 }

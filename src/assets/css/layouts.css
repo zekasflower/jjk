@@ -1,8 +1,10 @@
-/* The four Figma layouts, picked by the shape of the window.
-   No prefix is the phone; then tablet:, sideways: and desktop:. */
+/* The five Figma layouts, picked by the shape of the window.
+   No prefix is the phone; then tablet:, sideways: (the tablet), desktop: and
+   phone-sideways:. Each one builds on the ones before it. */
 @custom-variant tablet (@media (min-aspect-ratio: 3/5));
 @custom-variant sideways (@media (min-aspect-ratio: 1/1));
 @custom-variant desktop (@media (min-aspect-ratio: 3/2));
+@custom-variant phone-sideways (@media (min-aspect-ratio: 3/2) and (max-height: 500px));
 
 /* --px is one Figma pixel, scaled so the whole layout fits the window. */
 :root {
@@ -23,6 +25,11 @@
   @variant desktop {
     --layout-width: 1920;
     --layout-height: 1080;
+  }
+
+  @variant phone-sideways {
+    --layout-width: 852;
+    --layout-height: 393;
   }
 }
 

@@ -8,8 +8,13 @@ let running
 const leaving = []
 
 function leave(screen, remove) {
-  running?.progress(1)
+  skip()
   leaving.push(remove)
+}
+
+// Picking a color or grabbing the list in the middle of a switch skips to its end.
+function skip() {
+  running?.progress(1)
 }
 
 function show(screen) {
@@ -22,7 +27,7 @@ function show(screen) {
 <template>
   <RouterView v-slot="{ Component, route }">
     <Transition :css="false" @leave="leave">
-      <component :is="Component" :key="route.path" :entrance="!shown" @ready="show" />
+      <component :is="Component" :key="route.path" :entrance="!shown" @ready="show" @skip="skip" />
     </Transition>
   </RouterView>
 </template>
