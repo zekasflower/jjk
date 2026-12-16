@@ -16,7 +16,7 @@ export function switchScreens(from, to) {
   const way = Math.sign(steps)
   const copies = to.cloneNode(false)
   copies.classList.add('switch')
-  copies.ariaHidden = true
+  copies.inert = true
   copies.append(
     half('left', -way, [from, to], '.panel, .seam, .roster'),
     half('right', way, [from, to], '.left-of-seam, .seam, .picker, .roster'),

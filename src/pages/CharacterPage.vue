@@ -1,8 +1,9 @@
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import CharacterBar from '@/components/CharacterBar.vue'
 import { characters } from '@/data/characters'
+import { cutOpen } from '@/lib/cutOpen'
 import { gsap, SplitText } from '@/lib/gsap'
 import arrow from '@/assets/arrow.svg'
 
@@ -14,7 +15,12 @@ const emit = defineEmits(['ready'])
 
 const index = characters.findIndex(({ id }) => id === props.id)
 const character = characters[index]
-const theme = `${character.id}-1`
+
+// Everything behind the character is a layer of one color theme. A picked color opens
+// as a new layer on top, and the ones under it go once it covers them.
+const layers = ref([{ id: 0, color: 1 }])
+const color = computed(() => layers.value.at(-1).color)
+const theme = computed(() => `${character.id}-${color.value}`)
 
 // The selected character sits in the middle, with the others around in order.
 const roster = characters.map((_, i) => characters[(index + i + 5) % 9])
@@ -22,8 +28,6 @@ const above = roster[3]
 const below = roster[5]
 
 const stage = useTemplateRef('stage')
-const name = useTemplateRef('name')
-const nameReversed = useTemplateRef('nameReversed')
 const cutOut = useTemplateRef('cutOut')
 const shadow = useTemplateRef('shadow')
 const slices = useTemplateRef('slices')
@@ -49,18 +53,15 @@ onMounted(async () => {
   takeOver()
 })
 
-// Leaving in the middle of the entrance skips to its end, so the switch starts
+// Leaving in the middle of an animation skips to its end, so the switch starts
 // from a whole screen.
-onBeforeRouteLeave(() => {
-  entrance?.progress(1)
-  return nextTick()
-})
+onBeforeRouteLeave(settle)
 onBeforeUnmount(() => media.kill())
 
 // If one of the last screen's arrows or names had the keyboard focus, the same
 // arrow or name gets it here.
 function takeOver() {
-  document.documentElement.dataset.theme = theme
+  document.documentElement.dataset.theme = theme.value
   const focused = document.activeElement
   const same = focused.closest('.up') ? '.up' : focused.closest('.down') ? '.down' : focused.closest('.roster') && '[aria-current]'
   if (same) stage.value.querySelector(same).focus({ preventScroll: true })
@@ -72,17 +73,41 @@ function preload({ sizes, figure }) {
   Object.assign(new Image(), { sizes, srcset: figure })
 }
 
+function settle() {
+  entrance?.progress(1)
+  layers.value = layers.value.slice(-1)
+  return nextTick()
+}
+
+// Quick clicks each open their own layer, so several can be running at once.
+async function pick(next, swatch) {
+  if (next === color.value) return
+  if (playing.value) await settle()
+
+  const id = layers.value.at(-1).id + 1
+  layers.value.push({ id, color: next })
+  document.documentElement.dataset.theme = theme.value
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return settle()
+
+  await nextTick()
+  const opening = [...stage.value.querySelectorAll('.layer')].at(-1)
+  cutOpen(opening, swatch).then(() => {
+    layers.value = layers.value.filter(layer => layer.id >= id)
+  })
+}
+
 // The panel cuts in from the right with the name reversed on it, covers the
 // screen, then pulls back to its place and leaves the name in color behind it.
 function play() {
   playing.value = true
 
+  const find = selector => stage.value.querySelectorAll(selector)
+  const [name, nameReversed] = find('.big-name')
   const width = innerWidth
   const lean = innerHeight * 0.1875
-  const size = parseFloat(getComputedStyle(name.value).fontSize)
-  const px = size / parseFloat(getComputedStyle(name.value).getPropertyValue('--big-size'))
-  const split = [name.value, nameReversed.value].map(splitName)
-  const find = selector => stage.value.querySelectorAll(selector)
+  const size = parseFloat(getComputedStyle(name).fontSize)
+  const px = size / parseFloat(getComputedStyle(name).getPropertyValue('--big-size'))
+  const split = [name, nameReversed].map(splitName)
 
   // --shift is how far the seam is from its place. It starts off the right of
   // the screen and goes past the left.
@@ -95,7 +120,7 @@ function play() {
 
   const tl = entrance = gsap.timeline({ onComplete: finish })
     .fromTo(stage.value, { '--shift': `${right}px` }, { '--shift': `${left}px`, duration: 0.5, ease: 'power3.inOut' }, 0)
-    .fromTo(nameReversed.value, { x: width * 0.12 }, { x: 0, duration: 0.65, ease: 'power3.out' }, 0.05)
+    .fromTo(nameReversed, { x: width * 0.12 }, { x: 0, duration: 0.65, ease: 'power3.out' }, 0.05)
     .addLabel('back', 0.7)
     .set(find('.left-of-seam'), { visibility: 'visible' }, 'back')
     .to(stage.value, { '--shift': '0px', duration: back, ease: 'none' }, 'back')
@@ -175,20 +200,58 @@ function splitName(element) {
 
 <template>
   <main ref="stage" :data-character="character.id" :data-theme="theme" class="stage absolute inset-x-0 top-0 h-dvh overflow-hidden whitespace-nowrap" :class="{ invisible: !ready, playing }">
-    <div class="panel absolute inset-0 bg-accent"></div>
-    <div class="seam absolute inset-0 bg-ink"></div>
+    <div
+      v-for="(layer, i) in layers"
+      :key="layer.id"
+      :data-theme="`${character.id}-${layer.color}`"
+      :aria-hidden="i < layers.length - 1 || undefined"
+      class="layer absolute inset-0"
+      :class="{ opening: i }"
+    >
+      <div v-if="i" class="blade absolute inset-0 bg-ink"></div>
 
-    <!-- The name, then the same name reversed where the panel covers it. -->
-    <h1 class="left-of-seam absolute inset-0 uppercase">
-      <span class="layout">
-        <span ref="name" class="big-name text-accent">{{ character.big }}</span>
-        <span class="small-name text-accent">{{ character.small }}</span>
-      </span>
-    </h1>
-    <div aria-hidden="true" class="panel absolute inset-0">
-      <p class="layout uppercase">
-        <span ref="nameReversed" class="big-name text-background">{{ character.big }}</span>
-      </p>
+      <div class="colors absolute inset-0 bg-background">
+        <div class="panel absolute inset-0 bg-accent"></div>
+        <div class="seam absolute inset-0 bg-ink"></div>
+
+        <!-- The name, then the same name reversed where the panel covers it. -->
+        <h1 class="left-of-seam absolute inset-0 uppercase">
+          <span class="layout">
+            <span class="big-name text-accent">{{ character.big }}</span>
+            <span class="small-name text-accent">{{ character.small }}</span>
+          </span>
+        </h1>
+        <div aria-hidden="true" class="panel absolute inset-0">
+          <p class="layout uppercase">
+            <span class="big-name text-background">{{ character.big }}</span>
+          </p>
+        </div>
+
+        <div class="left-of-seam absolute inset-0 text-foreground/85">
+          <div class="layout">
+            <p
+              class="absolute
+                top-62 left-20 type-phone-header
+                tablet:top-58 tablet:left-40 tablet:type-tablet-header
+                sideways:top-44.75 sideways:left-74 sideways:type-tablet-sideways-header
+                desktop:top-58 desktop:left-96 desktop:type-desktop-header"
+            >JUJUTSU KAISEN&nbsp; ·&nbsp; SEASON 1 ED1</p>
+            <p
+              lang="ja"
+              class="kanji absolute text-foreground
+                type-phone-kanji tablet:type-tablet-kanji
+                sideways:type-tablet-sideways-kanji desktop:type-desktop-kanji"
+            >{{ character.kanji }}</p>
+            <p
+              class="choose-label absolute
+                left-20 type-phone-choose-label
+                tablet:left-40 tablet:type-tablet-choose-label
+                sideways:left-74 sideways:type-tablet-sideways-choose-label
+                desktop:left-96 desktop:type-desktop-choose-label"
+            >CHOOSE YOUR CHARACTER&nbsp; ·&nbsp; {{ character.number }} / 09</p>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- The shadow and the slices only exist during the entrance. -->
@@ -200,49 +263,37 @@ function splitName(element) {
       <img ref="cutOut" :srcset="character.figure" :sizes="character.sizes" :alt="character.fullName" decoding="sync" class="cut-out whole" :class="{ 'with-shadow': !character.noShadow }" />
     </div>
 
-    <div class="left-of-seam absolute inset-0 text-foreground/85">
-      <div class="layout">
-        <p
-          class="absolute
-            top-62 left-20 type-phone-header
-            tablet:top-58 tablet:left-40 tablet:type-tablet-header
-            sideways:top-44.75 sideways:left-74 sideways:type-tablet-sideways-header
-            desktop:top-58 desktop:left-96 desktop:type-desktop-header"
-        >JUJUTSU KAISEN&nbsp; ·&nbsp; SEASON 1 ED1</p>
-        <p
-          lang="ja"
-          class="kanji absolute text-foreground
-            type-phone-kanji tablet:type-tablet-kanji
-            sideways:type-tablet-sideways-kanji desktop:type-desktop-kanji"
-        >{{ character.kanji }}</p>
-        <p
-          class="choose-label absolute
-            left-20 type-phone-choose-label
-            tablet:left-40 tablet:type-tablet-choose-label
-            sideways:left-74 sideways:type-tablet-sideways-choose-label
-            desktop:left-96 desktop:type-desktop-choose-label"
-        >CHOOSE YOUR CHARACTER&nbsp; ·&nbsp; {{ character.number }} / 09</p>
-      </div>
-    </div>
-
     <div class="layout">
       <div
-        aria-hidden="true"
         class="picker absolute
           bottom-40 left-20 tablet:bottom-48 tablet:left-40
           sideways:bottom-32.75 sideways:left-74 desktop:bottom-42.5 desktop:left-96"
       >
-        <ul class="flex items-end gap-[--spacing(7.2)]">
-          <li v-for="n in character.themes" :key="n" :class="{ 'drop-shadow-[--spacing(4.8)_--spacing(4.8)_0_var(--color-ink)]': n === 1 }">
-            <div
-              :data-theme="`${character.id}-${n}`"
-              class="slanted relative bg-ink [--line:--spacing(3.6)]"
-              :class="n === 1 ? 'h-[--spacing(105.6)] w-[--spacing(57.6)] [--slant:--spacing(19.2)]' : 'h-[--spacing(76.8)] w-[--spacing(52.8)] [--slant:--spacing(14.4)]'"
+        <ul aria-label="Colors" class="flex items-end gap-[--spacing(7.2)]">
+          <li
+            v-for="n in character.themes"
+            :key="n"
+            class="snap transition-[filter]"
+            :class="{ 'drop-shadow-[--spacing(4.8)_--spacing(4.8)_0_var(--color-ink)]': n === color }"
+          >
+            <button
+              type="button"
+              :aria-label="`Color ${n}`"
+              :aria-pressed="n === color"
+              class="block"
+              :class="{ 'cursor-pointer': n !== color }"
+              @click="pick(n, $event.currentTarget)"
             >
-              <div class="slanted-inside absolute inset-0 bg-background">
-                <div class="absolute inset-x-0 bottom-0 h-[--spacing(21.6)] bg-accent"></div>
+              <div
+                :data-theme="`${character.id}-${n}`"
+                class="slanted relative bg-ink snap transition-[width,height,--slant] [--line:--spacing(3.6)]"
+                :class="n === color ? 'h-[--spacing(105.6)] w-[--spacing(57.6)] [--slant:--spacing(19.2)]' : 'h-[--spacing(76.8)] w-[--spacing(52.8)] [--slant:--spacing(14.4)]'"
+              >
+                <div class="slanted-inside absolute inset-0 bg-background">
+                  <div class="absolute inset-x-0 bottom-0 h-[--spacing(21.6)] bg-accent"></div>
+                </div>
               </div>
-            </div>
+            </button>
           </li>
         </ul>
       </div>
@@ -393,6 +444,40 @@ function splitName(element) {
     calc(var(--seam) + var(--edge) * var(--open, 1)) 100%,
     calc(var(--seam) - var(--edge) * var(--open, 1)) 100%
   );
+}
+
+/* New colors opening on top of the old ones (cutOpen.js). --rise is how much of the
+   blade is up, and --apart is how far its two seams have run from where it started. */
+.opening {
+  .blade {
+    --side: calc(var(--apart) + var(--edge) * 2);
+    --tip: calc(var(--start) + var(--lean) * var(--rise));
+    --height: calc(100% - 100% * var(--rise));
+    clip-path: polygon(
+      calc(var(--tip) - var(--side)) var(--height),
+      calc(var(--tip) + var(--side)) var(--height),
+      calc(var(--start) + var(--side)) 100%,
+      calc(var(--start) - var(--side)) 100%
+    );
+  }
+
+  .colors {
+    clip-path: polygon(
+      calc(var(--start) + var(--lean) - var(--apart)) 0,
+      calc(var(--start) + var(--lean) + var(--apart)) 0,
+      calc(var(--start) + var(--apart)) 100%,
+      calc(var(--start) - var(--apart)) 100%
+    );
+  }
+
+  .big-name {
+    transform: translate(calc(var(--high) * 0.1875), calc(var(--high) * -1));
+  }
+}
+
+/* The picked swatch snaps up, and the last one back down. */
+.snap {
+  @apply duration-120 ease-[cubic-bezier(0.2,1,0.3,1)] motion-reduce:transition-none;
 }
 
 /* The swatches and the character list are drawn smaller on smaller layouts. */
