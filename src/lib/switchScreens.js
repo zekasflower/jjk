@@ -1,105 +1,139 @@
 import { characters } from '@/data/characters'
+import { giantPieces } from '@/lib/giantPieces'
 import { gsap } from '@/lib/gsap'
+import { measureBars, placeBars } from '@/lib/placeBars'
 
-// Switching cuts the old screen in two along the seam. The halves slip apart, then
-// run off in opposite directions, and the new screen's halves follow and lock together.
+const { clamp } = gsap.utils
+const brake = gsap.parseEase('power3.out')
+
+const find = id => characters.findIndex(character => character.id === id)
+
+// The same idea as a new color (sweepColors.js), but up and down, the way the list goes.
+// Giant swatches shoot along the slant, first through the picked name and then to both
+// sides: from below for a next character and from above for a previous one. Each one
+// pulls in its slice of the new character. The new name hangs above its ink shadow, and
+// slams down onto it at the end.
 // What moves are copies, styled in switch.css. The new screen itself only shows its
 // list on top of them, so every name and arrow can be clicked the whole time.
 export function switchScreens(from, to) {
-  const place = screen => characters.findIndex(({ id }) => id === screen.dataset.character)
-
   // The shortest way around the list: 1 is the next character, -1 the previous one.
-  const steps = (place(to) - place(from) + 13) % 9 - 4
-  if (!steps || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const steps = (find(to.dataset.character) - find(from.dataset.character) + 13) % 9 - 4
+  if (!steps) return
 
   // A list rolled by hand (useRoll.js) is already there, and may have gone the long way.
   const rolled = Number(from.dataset.rolled ?? 0)
-
-  // The right half goes the same way as the list, and the left half the other way.
   const way = rolled || Math.sign(steps)
+  const list = rollList(from, to, rolled)
+  const picked = from.querySelector(`.roster [data-theme="${to.dataset.character}-1"]`).getBoundingClientRect()
+
   const copies = to.cloneNode(false)
   copies.classList.add('switch')
   copies.inert = true
-  copies.append(
-    half('left', -way, [from, to], '.panel, .seam, .roster'),
-    half('right', way, [from, to], '.left-of-seam, .seam, .picker, .roster'),
-    to.querySelector('.seam').cloneNode(),
-  )
+  const edges = wrap('ink')
+  const colors = wrap('', copy(to))
+  const blockEdges = wrap('ink')
+  const block = wrap('', copy(to, 'reversed'))
+  const swatches = wrap('', to.querySelector('.picker').parentElement.cloneNode(true))
+  swatches.querySelector('.roster').remove()
+  copies.append(copy(from, 'old'), edges, colors, swatches, blockEdges, block)
 
-  const bars = rollFrom(from, to, steps)
-  const strips = copies.querySelectorAll('.strip')
   to.before(copies)
   to.dataset.switching = ''
+  const giants = giantPieces({
+    upright: true,
+    way,
+    through: picked,
+    line: parseFloat(getComputedStyle(edges).paddingTop),
+  })
+
+  // The character is cut into the swatches they are in, ink shadow included.
+  const figure = to.querySelector('.whole')
+  const { left, right, top, bottom } = figure.getBoundingClientRect()
+  const slices = giants.pieces
+    .filter(piece => giants.crosses(piece, { left, top, right: right + 24, bottom: bottom + 24 }))
+    .map(piece => ({ piece, slice: wrap('', figure.parentElement.cloneNode(true)) }))
+  colors.after(...slices.map(({ slice }) => slice))
+
+  const clock = { time: 0 }
+  const draw = () => {
+    giants.draw({ edges, colors, blockEdges, block }, clock.time)
+    swatches.style.clipPath = colors.style.clipPath
+    slices.forEach(({ piece, slice }) => {
+      const left = 1 - brake(clamp(0, 1, (clock.time - giants.delay(piece) - 0.08) / 0.4))
+      const away = innerHeight * 0.5 * left * way
+      slice.style.clipPath = giants.trail(piece, clock.time)
+      slice.firstChild.style.transform = `translate(${away * -0.1875}px, ${away}px)`
+    })
+  }
+  draw()
 
   const tl = gsap.timeline({ onComplete: finish })
-    // The cut: the halves slip, the seam opens, and everything holds for a moment.
-    .fromTo(strips, { '--at': 0 }, { '--at': 0.07, duration: 0.1, ease: 'power4.out' }, 0)
-    .fromTo(copies, { '--open': 1 }, { '--open': 4, duration: 0.1, ease: 'power4.out' }, 0)
-    .addLabel('run', 0.17)
-    .to(strips, { '--at': 0.95, duration: 0.36, ease: 'power2.inOut' }, 'run')
-    .addLabel('lock', 0.58)
-    .to(strips, { '--at': 1, duration: 0.08, ease: 'power3.in' }, 'lock')
-    .to(copies, { '--open': 1, duration: 0.08, ease: 'power3.in' }, 'lock')
+    .to(clock, { time: 0.72, duration: 0.72, ease: 'none', onUpdate: draw }, 0)
+    .fromTo(copies, { '--high': '0.08em' }, { '--high': '0em', duration: 0.08, ease: 'power3.in' }, 0.6)
 
-  bars.forEach(({ bar, x, y, scaleX, scaleY, around }, i) => {
-    const size = { x, scaleX, scaleY }
-    const inPlace = { x: 0, scaleX: 1, scaleY: 1, duration: 0.1 }
-    if (rolled) {
-      tl.fromTo(bar, { ...size, y }, { ...inPlace, y: 0, ease: 'power4.out' }, 0)
-    } else if (around) {
-      // It went off one end of the list, so it comes back in at the other.
-      const away = innerWidth - bar.getBoundingClientRect().left
-      tl.fromTo(bar, { x: 0, y }, { x: away, duration: 0.14, ease: 'power2.in' }, 0)
-        .set(bar, { y: 0 }, 'run')
-        .to(bar, { x: 0, duration: 0.25, ease: 'power4.out' }, `run+=${0.16 + 0.03 * (way > 0 ? 8 - i : i)}`)
-    } else {
-      tl.fromTo(bar, { y }, { y: 0, duration: 0.36, ease: 'power2.inOut' }, 'run')
-        // The old selected bar goes back in at once, and the new one comes out last.
-        .fromTo(bar, size, { ...inPlace, ease: i === 4 ? 'power3.in' : 'power4.out' }, i === 4 ? 'lock' : 0)
-    }
+  // The picked name snaps out at once and the last one back in, and the list rolls.
+  list.sizes.forEach(({ inside, ...size }) => {
+    tl.fromTo(inside, size, { x: 0, y: 0, scaleX: 1, scaleY: 1, duration: 0.1, ease: 'power4.out' }, 0)
   })
+  if (!rolled) {
+    const measured = measureBars(list.bars)
+    const moved = { places: -steps }
+    const move = () => placeBars(list.bars, measured, moved.places)
+    move()
+    tl.to(moved, { places: 0, duration: 0.2 + 0.04 * Math.abs(steps), ease: 'power3.out', onUpdate: move }, 0)
+  }
 
   function finish() {
     copies.remove()
     delete to.dataset.switching
-    gsap.set(bars.map(({ bar }) => bar), { clearProps: 'all' })
+    gsap.set([...list.bars, ...list.sizes.map(({ inside }) => inside)], { clearProps: 'all' })
   }
 
   return tl
 }
 
-// One side of the seam: the old screen with the new one waiting above or below it.
-function half(side, way, screens, hidden) {
-  const strip = document.createElement('div')
-  strip.className = 'strip'
-  strip.style.setProperty('--way', way)
-  strip.append(...screens.map(screen => {
-    const copy = screen.cloneNode(true)
-    copy.querySelectorAll(hidden).forEach(part => part.remove())
-    return copy
-  }))
-
-  const half = document.createElement('div')
-  half.className = `half ${side}`
-  half.append(strip)
-  return half
+function wrap(name, ...children) {
+  const element = document.createElement('div')
+  element.className = name
+  element.append(...children)
+  return element
 }
 
-// Where each bar of the new list was in the old one.
-function rollFrom(from, to, steps) {
-  const box = bar => bar.querySelector('[data-theme]').getBoundingClientRect()
-  const old = from.querySelectorAll('.roster li')
-  return [...to.querySelectorAll('.roster li')].map((bar, i) => {
-    const slot = i + steps
-    const before = box(old[(slot + 9) % 9])
-    const now = box(bar)
+// A screen without its list. The new one is also without its character and swatches,
+// which come in front of it.
+function copy(screen, kind) {
+  const copy = screen.cloneNode(true)
+  const layer = copy.querySelector('.layer')
+  copy.querySelector('.roster').remove()
+  if (kind === 'old') return copy
+
+  copy.querySelectorAll('.cut-out, .picker').forEach(part => part.remove())
+  layer.classList.add('opening')
+  if (kind === 'reversed') {
+    const colors = getComputedStyle(screen.querySelector('.layer'))
+    layer.style.setProperty('--theme-background', colors.getPropertyValue('--theme-accent'))
+    layer.style.setProperty('--theme-accent', colors.getPropertyValue('--theme-background'))
+  }
+  return copy
+}
+
+// The names in the new list, and how each one looked in the old list compared to now.
+// A list rolled by hand may also still be snapping into place.
+function rollList(from, to, rolled) {
+  const bars = [...to.querySelectorAll('.roster li')]
+  const box = bar => bar.getBoundingClientRect()
+
+  const sizes = bars.map(bar => {
+    const inside = bar.querySelector('[data-theme]')
+    const before = box(from.querySelector(`.roster [data-theme="${inside.dataset.theme}"]`))
+    const now = box(inside)
     return {
-      bar,
+      inside: bar.firstElementChild,
       x: before.left - now.left,
-      y: before.top - now.top,
+      y: rolled ? before.top - now.top : (now.height - before.height) / 2,
       scaleX: before.width / now.width,
       scaleY: before.height / now.height,
-      around: slot < 0 || slot > 8,
     }
   })
+  return { bars, sizes }
 }

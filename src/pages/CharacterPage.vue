@@ -3,12 +3,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, wa
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import CharacterBar from '@/components/CharacterBar.vue'
 import { characters } from '@/data/characters'
-import { cutOpen } from '@/lib/cutOpen'
 import { gsap, SplitText } from '@/lib/gsap'
 import { pickedColors } from '@/lib/pickedColors'
+import { sweepColors } from '@/lib/sweepColors'
 import { useKeys } from '@/lib/useKeys'
 import { useRoll } from '@/lib/useRoll'
 import { useSwipes } from '@/lib/useSwipes'
+import { useWheel } from '@/lib/useWheel'
 import arrow from '@/assets/arrow.svg'
 
 const props = defineProps({
@@ -20,8 +21,8 @@ const emit = defineEmits(['ready', 'skip'])
 const index = characters.findIndex(({ id }) => id === props.id)
 const character = characters[index]
 
-// Everything behind the character is a layer of one color theme. A picked color opens
-// as a new layer on top, and the ones under it go once it covers them.
+// Everything behind the character is a layer of one color theme. A picked color sweeps
+// in as a new layer on top, and the ones under it go once it covers them.
 const layers = ref([{ id: 0, color: pickedColors.value[character.id] ?? 1 }])
 const color = computed(() => layers.value.at(-1).color)
 const theme = computed(() => `${character.id}-${color.value}`)
@@ -38,7 +39,6 @@ const slices = useTemplateRef('slices')
 const ready = ref(false)
 const playing = ref(false)
 const done = ref(!props.entrance) // the pieces it is cut into are only there until then
-const media = gsap.matchMedia()
 let entrance
 
 onMounted(async () => {
@@ -52,7 +52,7 @@ onMounted(async () => {
   if (!stage.value) return
 
   ready.value = true
-  if (props.entrance) media.add('(prefers-reduced-motion: no-preference)', play)
+  if (props.entrance) play()
   await nextTick()
   takeOver()
   preload(above)
@@ -69,8 +69,10 @@ useKeys({
   ...Object.fromEntries(characters.map(({ path }, i) => [i + 1, () => router.push(path)])),
 })
 
-// Swiping up or down rolls the list of names, and the screen only changes on letting go.
-const { rolling, picked, ...roll } = useRoll(useTemplateRef('list'), (i, way) => {
+// A finger rolls the list of names, and the screen only changes on letting go. The wheel
+// goes one name at a time.
+const list = useTemplateRef('list')
+const { rolling, picked, ...roll } = useRoll(list, (i, way) => {
   stage.value.dataset.rolled = way
   router.push(roster[i].path)
 })
@@ -85,12 +87,16 @@ useSwipes({
   },
   side: stepColor,
 })
+useWheel({
+  turn: by => router.push((by > 0 ? below : above).path),
+  side: stepColor,
+})
 watch(picked, i => preload(roster[i]))
 
 // Leaving in the middle of an animation skips to its end, so the switch starts
 // from a whole screen.
 onBeforeRouteLeave(settle)
-onBeforeUnmount(() => media.kill())
+onBeforeUnmount(() => entrance?.kill())
 
 // If one of the last screen's arrows or names had the keyboard focus, the same
 // arrow or name gets it here.
@@ -114,8 +120,9 @@ function settle() {
   return nextTick()
 }
 
-// Quick clicks each open their own layer, so several can be running at once.
-async function pick(next, swatch) {
+// Quick clicks each open their own layer, so several can be running at once. A swatch
+// further right comes in from the right, and one further left from the left.
+async function pick(next, swatch, way = Math.sign(next - color.value)) {
   if (next === color.value) return
   emit('skip')
   if (playing.value) await settle()
@@ -124,22 +131,21 @@ async function pick(next, swatch) {
   layers.value.push({ id, color: next })
   pickedColors.value[character.id] = next
   document.documentElement.dataset.theme = theme.value
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return settle()
 
   await nextTick()
   const opening = [...stage.value.querySelectorAll('.layer')].at(-1)
-  cutOpen(opening, swatch).then(() => {
+  sweepColors(opening, swatch, way).then(() => {
     layers.value = layers.value.filter(layer => layer.id >= id)
   })
 }
 
-// The next or the previous color, going around at the ends.
+// The next or the previous color, going around at the ends but still the same way.
 function stepColor(by) {
   if (!ready.value) return
   const swatches = stage.value.querySelectorAll('.picker button')
   const next = (color.value - 1 + by + swatches.length) % swatches.length
   if (document.activeElement.closest('.picker')) swatches[next].focus()
-  pick(next + 1, swatches[next])
+  pick(next + 1, swatches[next], by)
 }
 
 // The panel cuts in from the right with the name reversed on it, covers the
@@ -223,8 +229,6 @@ function play() {
     playing.value = false
     done.value = true
   }
-
-  return () => { playing.value = false }
 }
 
 // Splitting drops the font's kerning, so each letter is put back where it was.
@@ -254,7 +258,7 @@ function splitName(element) {
       class="layer absolute inset-0"
       :class="{ opening: i }"
     >
-      <div v-if="i" class="blade absolute inset-0 bg-ink"></div>
+      <div v-if="i" class="edges absolute inset-0 bg-ink"></div>
 
       <div class="colors absolute inset-0 bg-background">
         <div class="panel absolute inset-0 bg-accent"></div>
@@ -301,6 +305,22 @@ function splitName(element) {
           </div>
         </div>
       </div>
+
+      <!-- The block that follows the giant bars, with the two colors the other way around. -->
+      <template v-if="i">
+        <div class="reversed-edges absolute inset-0 bg-ink"></div>
+        <div aria-hidden="true" class="reversed absolute inset-0 bg-accent uppercase">
+          <p class="layout">
+            <span class="big-name text-background">{{ character.big }}</span>
+            <span class="small-name text-background">{{ character.small }}</span>
+          </p>
+          <div class="panel absolute inset-0 bg-background">
+            <p class="layout">
+              <span class="big-name text-accent">{{ character.big }}</span>
+            </p>
+          </div>
+        </div>
+      </template>
     </div>
 
     <!-- The shadow and the slices only exist during the entrance. -->
@@ -408,7 +428,7 @@ function splitName(element) {
 
 /* The numbers for these come from characters.css. */
 .big-name {
-  @apply absolute leading-[0.8] text-shadow-ink-4 tablet:text-shadow-ink-8 desktop:text-shadow-ink-14 phone-sideways:text-shadow-ink-6;
+  @apply absolute leading-[0.8] [--shadow:4] tablet:[--shadow:8] desktop:[--shadow:14] phone-sideways:[--shadow:6];
   top: calc(var(--big-top) * var(--px));
   left: calc(var(--big-left) * var(--px));
   font-size: calc(var(--big-size) * var(--px));
@@ -416,12 +436,20 @@ function splitName(element) {
 
 .small-name {
   @apply absolute
-    left-16.5 type-phone-second-name text-shadow-ink-3
-    tablet:left-32.5 tablet:type-tablet-second-name tablet:text-shadow-ink-6
-    sideways:left-64 sideways:type-tablet-sideways-second-name sideways:text-shadow-ink-8
-    desktop:left-83 desktop:type-desktop-second-name desktop:text-shadow-ink-10
-    phone-sideways:left-56 phone-sideways:type-phone-sideways-second-name phone-sideways:text-shadow-ink-4;
+    left-16.5 type-phone-second-name [--shadow:3]
+    tablet:left-32.5 tablet:type-tablet-second-name tablet:[--shadow:6]
+    sideways:left-64 sideways:type-tablet-sideways-second-name sideways:[--shadow:8]
+    desktop:left-83 desktop:type-desktop-second-name desktop:[--shadow:10]
+    phone-sideways:left-56 phone-sideways:type-phone-sideways-second-name phone-sideways:[--shadow:4];
   top: calc(var(--small-top) * var(--px));
+}
+
+/* The ink shadow stays where it is when the name hangs above it (sweepColors.js). */
+.big-name,
+.small-name {
+  --depth: calc(var(--shadow) * var(--px));
+  --up: 0em;
+  text-shadow: calc(var(--depth) - var(--up) * 0.1875) calc(var(--depth) + var(--up)) 0 var(--color-ink);
 }
 
 .kanji {
@@ -450,8 +478,7 @@ function splitName(element) {
 }
 
 /* The seam leans 12 across for every 64 down. --seam-x is where it meets the
-   bottom of the screen, counted from the center; --edge is half its width,
-   and --open widens it while the character changes. */
+   bottom of the screen, counted from the center, and --edge is half its width. */
 .stage {
   --lean: 18.75dvh;
   --seam: calc(50% + var(--seam-x) * var(--px) + var(--shift, 0px));
@@ -494,45 +521,27 @@ function splitName(element) {
 
 .seam {
   clip-path: polygon(
-    calc(var(--seam) + var(--lean) - var(--edge) * var(--open, 1)) 0,
-    calc(var(--seam) + var(--lean) + var(--edge) * var(--open, 1)) 0,
-    calc(var(--seam) + var(--edge) * var(--open, 1)) 100%,
-    calc(var(--seam) - var(--edge) * var(--open, 1)) 100%
+    calc(var(--seam) + var(--lean) - var(--edge)) 0,
+    calc(var(--seam) + var(--lean) + var(--edge)) 0,
+    calc(var(--seam) + var(--edge)) 100%,
+    calc(var(--seam) - var(--edge)) 100%
   );
 }
 
-/* New colors opening on top of the old ones (cutOpen.js). --rise is how much of the
-   blade is up, and --apart is how far its two seams have run from where it started. */
-.opening {
-  .blade {
-    --side: calc(var(--apart) + var(--edge) * 2);
-    --tip: calc(var(--start) + var(--lean) * var(--rise));
-    --height: calc(100% - 100% * var(--rise));
-    clip-path: polygon(
-      calc(var(--tip) - var(--side)) var(--height),
-      calc(var(--tip) + var(--side)) var(--height),
-      calc(var(--start) + var(--side)) 100%,
-      calc(var(--start) - var(--side)) 100%
-    );
-  }
+/* New colors on their way in (sweepColors.js), which reads the width of the ink line
+   from the padding. */
+.edges {
+  padding-top: calc(var(--edge) * 2);
+}
 
-  .colors {
-    clip-path: polygon(
-      calc(var(--start) + var(--lean) - var(--apart)) 0,
-      calc(var(--start) + var(--lean) + var(--apart)) 0,
-      calc(var(--start) + var(--apart)) 100%,
-      calc(var(--start) - var(--apart)) 100%
-    );
-  }
+.opening .big-name,
+.opening .small-name {
+  --up: var(--high);
+  transform: translate(calc(var(--up) * 0.1875), calc(var(--up) * -1));
 
-  .big-name {
-    --up: var(--high);
-    transform: translate(calc(var(--up) * 0.1875), calc(var(--up) * -1));
-
-    /* Here the line above the name is closer. */
-    @variant phone-sideways {
-      --up: calc(var(--high) / 2);
-    }
+  /* Here the line above the name is closer. */
+  @variant phone-sideways {
+    --up: calc(var(--high) / 2);
   }
 }
 
@@ -550,7 +559,7 @@ function splitName(element) {
 .snap,
 .rolling li,
 .rolling li :deep(*) {
-  @apply duration-120 ease-[cubic-bezier(0.2,1,0.3,1)] motion-reduce:transition-none;
+  @apply duration-120 ease-[cubic-bezier(0.2,1,0.3,1)];
 }
 
 /* The swatches and the character list are drawn smaller on smaller layouts. */

@@ -1,31 +1,30 @@
 import { ref } from 'vue'
 import { gsap } from '@/lib/gsap'
+import { measureBars, placeBars } from '@/lib/placeBars'
 
 const { wrap } = gsap.utils
 
-// Rolls the list of names with the finger. The list goes around: a name that leaves one
-// end slides out to the right and comes back in at the other. Letting go snaps it to the
-// nearest name and calls choose with that one, and with 1 for up or -1 for down.
+// Rolls the list of names with the finger. Letting go snaps it to the
+// nearest name and calls choose with that one, and with 1 if the list went up or -1 if it
+// went down.
 export function useRoll(list, choose) {
   const rolling = ref(false)
   const picked = ref(4) // the one in the middle
 
   // How many places the list has moved: at 1, the next name is in the middle.
   const roll = { places: 0 }
-  let from, bars, pitch, away
+  let from, bars, measured
 
   function grab() {
     gsap.killTweensOf(roll)
     from = roll.places
     bars = [...list.value.querySelectorAll('li')]
-    const middle = bar => bar.offsetTop + bar.offsetHeight / 2
-    pitch = (middle(bars[8]) - middle(bars[0])) / 8
-    away = innerWidth - list.value.getBoundingClientRect().left
+    measured = measureBars(bars)
     rolling.value = true
   }
 
   function drag(y) {
-    roll.places = from - y / pitch
+    roll.places = from - y / measured.pitch
     picked.value = wrap(0, 9, 4 + Math.round(roll.places))
     place()
   }
@@ -41,11 +40,7 @@ export function useRoll(list, choose) {
   }
 
   function place() {
-    bars.forEach((bar, i) => {
-      const slot = wrap(-0.5, 8.5, i - roll.places)
-      const over = Math.max(-slot, slot - 8, 0)
-      gsap.set(bar, { x: over * 2 * away, y: (slot - i) * pitch })
-    })
+    placeBars(bars, measured, roll.places)
   }
 
   function reset() {

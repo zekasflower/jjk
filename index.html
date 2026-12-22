@@ -8,13 +8,25 @@
     <script>
       // Sets the colors before the first paint, so no other colors flash.
       {
-        const id = location.pathname.split('/')[1] || 'itadori'
+        // Itadori is at "/", and any address that is not one of the others opens him too
+        // (router.js), so a new character needs their name here.
+        const others = ['gojo', 'inumaki', 'nanami', 'todo', 'maki', 'panda', 'nobara', 'megumi']
+        const [, name, more] = location.pathname.toLowerCase().split('/')
+        const id = others.includes(name) && !more ? name : 'itadori'
         let color
         try { color = JSON.parse(localStorage.getItem('jjk-colors'))[id] } catch {}
         document.documentElement.dataset.theme = `${id}-${color ?? 1}`
       }
     </script>
     <title>De Jujutsu</title>
+    <!-- What a shared link to the site shows: the cover from the design. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="De Jujutsu" />
+    <meta property="og:description" content="Jujutsu Kaisen · Season 1 ED1 · Choose your character" />
+    <meta property="og:image" content="/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="675" />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <div id="app"></div>
