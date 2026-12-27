@@ -1,0 +1,20 @@
+/* A letter in the air (kick.js): --up is how high it is, along the slant. Its ink shadow
+   stays on the ground. --depth, how far the shadow is, comes from the word. */
+.letter {
+  --up: 0em;
+  transform: translate(calc(var(--up) * 0.1875), calc(var(--up) * -1));
+  text-shadow: calc(var(--depth) - var(--up) * 0.1875) calc(var(--depth) + var(--up)) 0 var(--color-ink);
+}
+
+/* A giant word, shouted across the whole screen for a moment (fitWord.js). */
+.shout {
+  --depth: 0.025em;
+  display: inline-block;
+  line-height: 0.8;
+  text-shadow: var(--depth) var(--depth) 0 var(--color-ink);
+}
+
+/* The line a giant word is on: in the middle of the screen. */
+.shouting {
+  @apply absolute inset-0 grid place-items-center uppercase;
+}

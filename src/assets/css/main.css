@@ -7,9 +7,16 @@
 @import "./shapes.css";
 @import "./characters.css";
 @import "./switch.css";
+@import "./kick.css";
 
 /* Swipes change the character and the color (useSwipes.js), so the browser only gets
    to zoom: no bouncing, and no reload on a pull down. */
 body {
   @apply min-h-dvh touch-pinch-zoom bg-background font-bangers text-foreground antialiased;
+}
+
+/* Until the first screen shows, the page is ink: its entrance starts from there
+   (CharacterPage.vue). */
+body:not(:has(.stage:not(.invisible))) {
+  @apply bg-ink;
 }

@@ -3,8 +3,10 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, wa
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import CharacterBar from '@/components/CharacterBar.vue'
 import { characters } from '@/data/characters'
-import { gsap, SplitText } from '@/lib/gsap'
+import { gsap } from '@/lib/gsap'
+import { kick } from '@/lib/kick'
 import { pickedColors } from '@/lib/pickedColors'
+import { splitName } from '@/lib/splitName'
 import { sweepColors } from '@/lib/sweepColors'
 import { useKeys } from '@/lib/useKeys'
 import { useRoll } from '@/lib/useRoll'
@@ -38,7 +40,8 @@ const shadow = useTemplateRef('shadow')
 const slices = useTemplateRef('slices')
 const ready = ref(false)
 const playing = ref(false)
-const done = ref(!props.entrance) // the pieces it is cut into are only there until then
+const hopping = ref(false)
+const sweeps = new Set()
 let entrance
 
 onMounted(async () => {
@@ -96,7 +99,10 @@ watch(picked, i => preload(roster[i]))
 // Leaving in the middle of an animation skips to its end, so the switch starts
 // from a whole screen.
 onBeforeRouteLeave(settle)
-onBeforeUnmount(() => entrance?.kill())
+onBeforeUnmount(() => {
+  entrance?.kill()
+  sweeps.forEach(sweep => sweep.kill())
+})
 
 // If one of the last screen's arrows or names had the keyboard focus, the same
 // arrow or name gets it here.
@@ -116,12 +122,14 @@ function preload({ sizes, figure }) {
 
 function settle() {
   entrance?.progress(1)
+  sweeps.forEach(sweep => sweep.progress(1))
   layers.value = layers.value.slice(-1)
   return nextTick()
 }
 
 // Quick clicks each open their own layer, so several can be running at once. A swatch
-// further right comes in from the right, and one further left from the left.
+// further right comes in from the right, and one further left from the left. The bars
+// kick the swatches and the character as they pass, and the character hops in slices.
 async function pick(next, swatch, way = Math.sign(next - color.value)) {
   if (next === color.value) return
   emit('skip')
@@ -131,12 +139,46 @@ async function pick(next, swatch, way = Math.sign(next - color.value)) {
   layers.value.push({ id, color: next })
   pickedColors.value[character.id] = next
   document.documentElement.dataset.theme = theme.value
+  hopping.value = true
 
   await nextTick()
   const opening = [...stage.value.querySelectorAll('.layer')].at(-1)
-  sweepColors(opening, swatch, way).then(() => {
-    layers.value = layers.value.filter(layer => layer.id >= id)
+  const swatches = [...stage.value.querySelectorAll('.picker li')]
+  const figure = cutFigure()
+  const sweep = sweepColors(opening, {
+    swatch,
+    way,
+    kicked: [
+      ...swatches.map(target => ({ target, height: target.offsetHeight * 0.25 })),
+      ...figure.slices.map(({ slice, middle }) => ({ target: slice, at: middle, height: figure.height * 0.06 })),
+    ],
   })
+  sweeps.add(sweep)
+  sweep.then(() => {
+    sweeps.delete(sweep)
+    layers.value = layers.value.filter(layer => layer.id >= id)
+    if (sweeps.size) return
+    hopping.value = false
+    gsap.set(swatches, { clearProps: 'transform' })
+  })
+}
+
+// Cuts the character into slanted slices. "foot" is where the middle of each one meets
+// the ground.
+function cutFigure() {
+  const box = cutOut.value.getBoundingClientRect()
+  const tilt = box.height * 0.1875
+  const step = (box.width + tilt) / slices.value.length
+  return {
+    height: box.height,
+    slices: slices.value.map((slice, i) => {
+      const from = i * step - tilt - 1
+      const to = from + step + 2
+      slice.style.clipPath = `polygon(${from + tilt}px 0, ${to + tilt}px 0, ${to}px 100%, ${from}px 100%)`
+      const foot = box.left + (from + to) / 2
+      return { slice, foot, middle: { x: foot + tilt / 2, y: box.top + box.height / 2 } }
+    }),
+  }
 }
 
 // The next or the previous color, going around at the ends but still the same way.
@@ -148,115 +190,118 @@ function stepColor(by) {
   pick(next + 1, swatches[next], by)
 }
 
-// The panel cuts in from the right with the name reversed on it, covers the
-// screen, then pulls back to its place and leaves the name in color behind it.
+// A fight between the two colors. The screen starts in ink, and its two halves rush in
+// from the sides, each with its part of the name. They hit at the seam: for a moment the
+// two colors change places, and the halves grind along the seam before they lock. Then
+// the panel shoves the seam off the left of the screen, with the whole name reversed on
+// it, and the seam pulls back to its place, kicking every letter it passes and leaving
+// the name in color behind it.
 function play() {
   playing.value = true
 
-  const find = selector => stage.value.querySelectorAll(selector)
+  const find = selector => [...stage.value.querySelectorAll(selector)]
   const [name, nameReversed] = find('.big-name')
   const width = innerWidth
   const lean = innerHeight * 0.1875
-  const size = parseFloat(getComputedStyle(name).fontSize)
-  const px = size / parseFloat(getComputedStyle(name).getPropertyValue('--big-size'))
-  const split = [name, nameReversed].map(splitName)
-
-  // --shift is how far the seam is from its place. It starts off the right of
-  // the screen and goes past the left.
+  const px = parseFloat(getComputedStyle(name).fontSize) / parseFloat(getComputedStyle(name).getPropertyValue('--big-size'))
   const seam = width / 2 + parseFloat(getComputedStyle(stage.value).getPropertyValue('--seam-x')) * px
-  const right = width - seam + 20 * px
-  const left = -(seam + lean + 20 * px)
-  const back = 0.6
+  const split = [name, nameReversed, ...find('.small-name')].map(splitName)
 
-  gsap.set(find('.left-of-seam'), { visibility: 'hidden' })
+  // When the seam reaches something on its way back: 0 at the start, and it stops at 1.
+  // The letters are measured before anything moves.
+  const away = -(seam + lean + 20 * px)
+  const reached = box => {
+    const top = innerHeight - (box.top + box.height / 2)
+    return (box.left + box.width / 2 - seam - top * 0.1875 - away) / -away
+  }
+  const [big, bigReversed, small] = split.map(({ chars }) => chars)
+  const letters = [...big.map((letter, i) => [letter, bigReversed[i]]), ...small.map(letter => [letter])]
+    .map(copies => ({ copies, reached: reached(copies[0].getBoundingClientRect()) }))
+
+  const left = find('.left-of-seam')
+  const right = find('.right-of-seam')
+  const [line] = find('.seam')
+  const [colors] = find('.colors')
+  const [background, accent] = ['--theme-background', '--theme-accent'].map(color => getComputedStyle(colors).getPropertyValue(color).trim())
+
+  // The seam is the ink that is left between the two halves: the gaps are how far each
+  // still has to go.
+  const gap = { left: seam + lean, right: width - seam }
+  const hit = 0.36
+  const shove = hit + 0.13
+  const back = shove + 0.4
+  const pull = 0.6
+  const rush = { duration: hit, ease: 'power3.in' }
+  const jolt = innerHeight * 0.035
+  const up = height => ({ x: height * 0.1875, y: -height })
 
   const tl = entrance = gsap.timeline({ onComplete: finish })
-    .fromTo(stage.value, { '--shift': `${right}px` }, { '--shift': `${left}px`, duration: 0.5, ease: 'power3.inOut' }, 0)
-    .fromTo(nameReversed, { x: width * 0.12 }, { x: 0, duration: 0.65, ease: 'power3.out' }, 0.05)
-    .addLabel('back', 0.7)
-    .set(find('.left-of-seam'), { visibility: 'visible' }, 'back')
-    .to(stage.value, { '--shift': '0px', duration: back, ease: 'none' }, 'back')
+    .fromTo(line, { '--gap-left': `${gap.left}px`, '--gap-right': `${gap.right}px` }, { '--gap-left': '0px', '--gap-right': '0px', ...rush }, 0)
+    .fromTo(left, { x: -gap.left }, { x: 0, ...rush }, 0)
+    .fromTo(right, { x: gap.right }, { x: 0, ...rush }, 0)
 
-  // As the seam passes a letter, it kicks the letter up along the slant.
-  split[0].chars.forEach((letter, i) => {
-    const box = letter.getBoundingClientRect()
-    const top = innerHeight - (box.top + box.height / 2)
-    const shift = box.left + box.width / 2 - seam - top * 0.1875
-    if (shift > 0) return // the seam stops before this letter
+    // The hit: the left half rides up the seam and the right half down it, then half as
+    // far the other way, and they lock.
+    .set(colors, { '--theme-background': accent, '--theme-accent': background }, hit)
+    .set(left, up(jolt), hit)
+    .set(right, up(-jolt), hit)
+    .set(left, up(-jolt / 2), hit + 0.045)
+    .set(right, up(jolt / 2), hit + 0.045)
+    .set([...left, ...right], up(0), hit + 0.09)
+    .set(colors, { '--theme-background': background, '--theme-accent': accent }, shove)
 
-    const hit = back * (shift - left) / -left
-    tl.to([letter, split[1].chars[i]], { x: size * 0.017, y: size * -0.09, duration: 0.12, ease: 'power3.out' }, `back+=${hit - 0.04}`)
-      .to([letter, split[1].chars[i]], { x: 0, y: 0, duration: 0.18, ease: 'power3.in' }, `back+=${hit + 0.08}`)
+    // --shift is how far the seam is from its place.
+    .fromTo(stage.value, { '--shift': '0px' }, { '--shift': `${away}px`, duration: 0.28, ease: 'power2.in' }, shove)
+    .to(stage.value, { '--shift': '0px', duration: pull, ease: 'none' }, back)
+
+  // As the seam passes a letter on its way back, it kicks the letter up along the slant.
+  letters.forEach(({ copies, reached }) => {
+    if (reached < 1) kick(tl, copies, back + pull * reached - 0.04, '0.09em')
   })
 
   // Behind the seam, the character is built from slices, shot in from below and above
   // along the slant. Each one is fired as the seam passes it, and the last ones
   // keep the same pace after the seam has stopped.
-  const box = cutOut.value.getBoundingClientRect()
-  const tilt = box.height * 0.1875
-  const step = (box.width + tilt) / slices.value.length
-  slices.value.forEach((slice, i) => {
-    const from = i * step - tilt - 1
-    const to = from + step + 2
-    slice.style.clipPath = `polygon(${from + tilt}px 0, ${to + tilt}px 0, ${to}px 100%, ${from}px 100%)`
-
-    const shift = box.left + (from + to) / 2 - seam
-    const hit = shift < 0 ? back * (shift - left) / -left : back + 0.15 * Math.min(shift / right, 1)
+  cutFigure().slices.forEach(({ slice, foot }, i) => {
+    const shift = foot - seam
+    const at = back + (shift < 0 ? pull * (shift - away) / -away : pull + 0.15 * Math.min(shift / gap.right, 1))
     const side = i % 2 ? -1 : 1
-    tl.set(slice, { visibility: 'visible' }, `back+=${hit}`)
-      .from(slice, { x: -side * innerHeight * 0.1875, y: side * innerHeight, duration: 0.3, ease: 'power4.out' }, `back+=${hit}`)
+    tl.set(slice, { visibility: 'visible' }, at)
+      .from(slice, { x: -side * lean, y: side * innerHeight, duration: 0.3, ease: 'power4.out' }, at)
   })
 
   // Last, the ink shadow snaps out from behind.
   if (shadow.value) {
     const depth = parseFloat(getComputedStyle(cutOut.value).getPropertyValue('--shadow')) * px
-    tl.set(shadow.value, { visibility: 'visible' }, `back+=${back + 0.35}`)
-      .to(shadow.value, { x: depth, y: depth, duration: 0.12, ease: 'power3.in' }, `back+=${back + 0.35}`)
+    tl.set(shadow.value, { visibility: 'visible' }, back + pull + 0.35)
+      .to(shadow.value, { x: depth, y: depth, duration: 0.12, ease: 'power3.in' }, back + pull + 0.35)
   }
 
   // The list slams in from the right, with the selected bar last.
-  tl.from(find('.roster li:not([aria-current])'), { x: width * 0.5, duration: 0.35, ease: 'power4.out', stagger: 0.035 }, 'back+=0.45')
-    .from(find('.roster [aria-current]'), { x: width * 0.8, duration: 0.35, ease: 'power4.out' }, 'back+=0.8')
+  tl.from(find('.roster li:not([aria-current])'), { x: width * 0.5, duration: 0.35, ease: 'power4.out', stagger: 0.035 }, back + 0.45)
+    .from(find('.roster [aria-current]'), { x: width * 0.8, duration: 0.35, ease: 'power4.out' }, back + 0.8)
     // The arrows shoot out from behind the selected bar, the way they point.
-    .fromTo(find('.arrow-up'), { yPercent: 112, clipPath: 'inset(-10% -50% 102% -50%)' }, { yPercent: 0, clipPath: 'inset(-10% -50% -10% -50%)', duration: 0.35, ease: 'power4.out' }, 'back+=0.95')
-    .fromTo(find('.arrow-down'), { yPercent: -112, clipPath: 'inset(102% -50% -10% -50%)' }, { yPercent: 0, clipPath: 'inset(-10% -50% -10% -50%)', duration: 0.35, ease: 'power4.out' }, 'back+=0.95')
-    .from(find('.picker li'), { x: -lean * 0.25, y: innerHeight * 0.25, duration: 0.35, ease: 'power4.out', stagger: 0.03 }, 'back+=0.5')
+    .fromTo(find('.arrow-up'), { yPercent: 112, clipPath: 'inset(-10% -50% 102% -50%)' }, { yPercent: 0, clipPath: 'inset(-10% -50% -10% -50%)', duration: 0.35, ease: 'power4.out' }, back + 0.95)
+    .fromTo(find('.arrow-down'), { yPercent: -112, clipPath: 'inset(102% -50% -10% -50%)' }, { yPercent: 0, clipPath: 'inset(-10% -50% -10% -50%)', duration: 0.35, ease: 'power4.out' }, back + 0.95)
+    .from(find('.picker li'), { x: -lean * 0.25, y: innerHeight * 0.25, duration: 0.35, ease: 'power4.out', stagger: 0.03 }, back + 0.5)
 
   function finish() {
     split.forEach(s => s.revert())
     gsap.set(stage.value, { clearProps: '--shift' })
-    gsap.set(find('.arrow-up, .arrow-down, li, img'), { clearProps: 'all' })
+    gsap.set([line, colors, ...left, ...right, ...find('.arrow-up, .arrow-down, li, img')], { clearProps: 'all' })
     playing.value = false
-    done.value = true
   }
-}
-
-// Splitting drops the font's kerning, so each letter is put back where it was.
-function splitName(element) {
-  const text = element.firstChild
-  const range = document.createRange()
-  const lefts = [...text.data].map((_, i) => {
-    range.setStart(text, i)
-    range.setEnd(text, i + 1)
-    return range.getBoundingClientRect().left
-  })
-  const split = SplitText.create(element, { type: 'chars', aria: 'none' })
-  split.chars.forEach((letter, i) => {
-    letter.style.marginLeft = `${lefts[i] - letter.getBoundingClientRect().left}px`
-  })
-  return split
 }
 </script>
 
 <template>
-  <main ref="stage" :data-character="character.id" :data-theme="theme" class="stage absolute inset-x-0 top-0 h-dvh overflow-hidden whitespace-nowrap" :class="{ invisible: !ready, playing }">
+  <main ref="stage" :data-character="character.id" :data-theme="theme" class="stage absolute inset-x-0 top-0 h-dvh overflow-hidden whitespace-nowrap" :class="{ invisible: !ready, playing, hopping }">
     <div
       v-for="(layer, i) in layers"
       :key="layer.id"
       :data-theme="`${character.id}-${layer.color}`"
       :aria-hidden="i < layers.length - 1 || undefined"
       class="layer absolute inset-0"
-      :class="{ opening: i }"
     >
       <div v-if="i" class="edges absolute inset-0 bg-ink"></div>
 
@@ -271,7 +316,7 @@ function splitName(element) {
             <span class="small-name text-accent">{{ character.small }}</span>
           </span>
         </h1>
-        <div aria-hidden="true" class="panel absolute inset-0">
+        <div aria-hidden="true" class="right-of-seam panel absolute inset-0">
           <p class="layout uppercase">
             <span class="big-name text-background">{{ character.big }}</span>
           </p>
@@ -323,12 +368,11 @@ function splitName(element) {
       </template>
     </div>
 
-    <!-- The shadow and the slices only exist during the entrance. -->
+    <!-- The character's ink shadow and slices only show while they move on their own:
+         in the entrance, and when a new color kicks them. -->
     <div class="layout">
-      <template v-if="!done">
-        <img v-if="!character.noShadow" ref="shadow" :srcset="character.figure" :sizes="character.sizes" alt="" class="cut-out invisible opacity-90 brightness-0 invert-[8%]" />
-        <img v-for="n in 7" :key="n" ref="slices" :srcset="character.figure" :sizes="character.sizes" alt="" class="cut-out invisible" />
-      </template>
+      <img v-if="!character.noShadow" ref="shadow" :srcset="character.figure" :sizes="character.sizes" alt="" class="cut-out shadow invisible opacity-90 brightness-0 invert-[8%]" />
+      <img v-for="n in 7" :key="n" ref="slices" :srcset="character.figure" :sizes="character.sizes" alt="" class="cut-out slice invisible" />
       <img ref="cutOut" :srcset="character.figure" :sizes="character.sizes" :alt="character.fullName" decoding="sync" class="cut-out whole" :class="{ 'with-shadow': !character.noShadow }" />
     </div>
 
@@ -444,12 +488,11 @@ function splitName(element) {
   top: calc(var(--small-top) * var(--px));
 }
 
-/* The ink shadow stays where it is when the name hangs above it (sweepColors.js). */
+/* A letter that is kicked leaves this shadow on the ground (kick.css). */
 .big-name,
 .small-name {
   --depth: calc(var(--shadow) * var(--px));
-  --up: 0em;
-  text-shadow: calc(var(--depth) - var(--up) * 0.1875) calc(var(--depth) + var(--up)) 0 var(--color-ink);
+  text-shadow: var(--depth) var(--depth) 0 var(--color-ink);
 }
 
 .kanji {
@@ -462,7 +505,7 @@ function splitName(element) {
 }
 
 .cut-out {
-  @apply absolute max-w-none;
+  @apply absolute max-w-none [--shadow:10] tablet:[--shadow:12] sideways:[--shadow:10] desktop:[--shadow:14] phone-sideways:[--shadow:10];
   bottom: calc(var(--figure-bottom) * var(--px));
   left: calc(var(--figure-left) * var(--px));
   width: calc(var(--figure-width) * var(--px));
@@ -470,11 +513,23 @@ function splitName(element) {
 }
 
 .with-shadow {
-  @apply [--shadow:10] drop-shadow-figure-10
-    tablet:[--shadow:12] tablet:drop-shadow-figure-12
-    sideways:[--shadow:10] sideways:drop-shadow-figure-10
-    desktop:[--shadow:14] desktop:drop-shadow-figure-14
-    phone-sideways:[--shadow:10] phone-sideways:drop-shadow-figure-10;
+  @apply drop-shadow-figure-10 tablet:drop-shadow-figure-12 sideways:drop-shadow-figure-10
+    desktop:drop-shadow-figure-14 phone-sideways:drop-shadow-figure-10;
+}
+
+/* While a new color kicks the character, they are in slices, and their ink shadow stays
+   on the ground. */
+.hopping .whole {
+  visibility: hidden;
+}
+
+.hopping .slice {
+  visibility: visible;
+}
+
+.hopping .shadow {
+  visibility: visible;
+  transform: translate(calc(var(--shadow) * var(--px)), calc(var(--shadow) * var(--px)));
 }
 
 /* The seam leans 12 across for every 64 down. --seam-x is where it meets the
@@ -506,7 +561,8 @@ function splitName(element) {
   }
 }
 
-/* While the panel moves, what is written on the left only shows behind it. */
+/* In the entrance the left half moves on its own, and the seam moves over it, so it is
+   cut off at the seam. */
 .playing .left-of-seam {
   clip-path: polygon(0 0, calc(var(--seam) + var(--lean)) 0, var(--seam) 100%, 0 100%);
 }
@@ -519,12 +575,14 @@ function splitName(element) {
   clip-path: polygon(calc(var(--seam) + var(--lean)) 0, 100% 0, 100% 100%, var(--seam) 100%);
 }
 
+/* In the entrance the seam is the ink left between the two halves of the screen:
+   --gap-left and --gap-right are how far each half still has to go. */
 .seam {
   clip-path: polygon(
-    calc(var(--seam) + var(--lean) - var(--edge)) 0,
-    calc(var(--seam) + var(--lean) + var(--edge)) 0,
-    calc(var(--seam) + var(--edge)) 100%,
-    calc(var(--seam) - var(--edge)) 100%
+    calc(var(--seam) + var(--lean) - var(--edge) - var(--gap-left, 0px)) 0,
+    calc(var(--seam) + var(--lean) + var(--edge) + var(--gap-right, 0px)) 0,
+    calc(var(--seam) + var(--edge) + var(--gap-right, 0px)) 100%,
+    calc(var(--seam) - var(--edge) - var(--gap-left, 0px)) 100%
   );
 }
 
@@ -532,17 +590,6 @@ function splitName(element) {
    from the padding. */
 .edges {
   padding-top: calc(var(--edge) * 2);
-}
-
-.opening .big-name,
-.opening .small-name {
-  --up: var(--high);
-  transform: translate(calc(var(--up) * 0.1875), calc(var(--up) * -1));
-
-  /* Here the line above the name is closer. */
-  @variant phone-sideways {
-    --up: calc(var(--high) / 2);
-  }
 }
 
 /* While the list rolls with the finger, the name in the middle snaps out, and the last
