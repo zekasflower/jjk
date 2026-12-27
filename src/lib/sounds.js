@@ -1,3 +1,5 @@
+import { useStorage } from '@vueuse/core'
+import { watch } from 'vue'
 import load from '@/assets/sounds/load.mp3'
 import change from '@/assets/sounds/switch.mp3'
 import color from '@/assets/sounds/color.mp3'
@@ -5,8 +7,13 @@ import color from '@/assets/sounds/color.mp3'
 // The sounds of the three animations. Each file starts with its animation, so its hits
 // fall on the hits on the screen.
 const context = new AudioContext()
-const volume = new GainNode(context, { gain: 0.7 })
+const loud = 0.7
+const volume = new GainNode(context, { gain: loud })
 volume.connect(context.destination)
+
+// Set by the mute button, and kept in the browser for the next visit.
+export const muted = useStorage('jjk-muted', false)
+watch(muted, off => volume.gain.setTargetAtTime(off ? 0 : loud, context.currentTime, 0.015))
 
 const files = Object.fromEntries(Object.entries({ load, change, color }).map(([name, url]) => [
   name,
@@ -25,7 +32,7 @@ const playing = {}
 // lower, and "flip" swaps left and right. Returns a function that cuts it short.
 export function playSound(name, { rate = 1, flip = false } = {}) {
   playing[name]?.()
-  if (document.hidden) return () => {}
+  if (muted.value || document.hidden) return () => {}
 
   const asked = performance.now()
   const fade = new GainNode(context)
