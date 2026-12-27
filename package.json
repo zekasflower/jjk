@@ -12,6 +12,7 @@
     "@fontsource/bangers": "^5.3.1",
     "@fontsource/poppins": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
+    "@vercel/analytics": "^2.0.1",
     "@vueuse/core": "^15.1.0",
     "gsap": "^3.15.1",
     "tailwindcss": "^4.3.5",
