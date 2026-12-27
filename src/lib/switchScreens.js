@@ -4,12 +4,16 @@ import { giantPieces, middle } from '@/lib/giantPieces'
 import { gsap } from '@/lib/gsap'
 import { kick } from '@/lib/kick'
 import { measureBars, placeBars } from '@/lib/placeBars'
+import { playSound } from '@/lib/sounds'
 import { splitName } from '@/lib/splitName'
 
 const { clamp } = gsap.utils
 const brake = gsap.parseEase('power3.out')
 
 const find = id => characters.findIndex(character => character.id === id)
+
+// How high each character's hit sounds, in order, so no two in a row are the same.
+const pitches = [0.89, 1, 1.06, 0.94, 1.12, 1, 1.06, 0.94, 1.12]
 
 // How long the new screen is behind the card with the giant name.
 const behind = 0.16
@@ -80,6 +84,7 @@ export function switchScreens(from, to) {
   }
   draw()
 
+  playSound('change', { rate: pitches[find(to.dataset.character)] })
   const length = behind + giants.length
   const tl = gsap.timeline({ onComplete: finish })
     .to(clock, { time: length, duration: length, ease: 'none', onUpdate: draw }, 0)

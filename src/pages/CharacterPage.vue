@@ -6,6 +6,7 @@ import { characters } from '@/data/characters'
 import { gsap } from '@/lib/gsap'
 import { kick } from '@/lib/kick'
 import { pickedColors } from '@/lib/pickedColors'
+import { playSound } from '@/lib/sounds'
 import { splitName } from '@/lib/splitName'
 import { sweepColors } from '@/lib/sweepColors'
 import { useKeys } from '@/lib/useKeys'
@@ -43,6 +44,7 @@ const playing = ref(false)
 const hopping = ref(false)
 const sweeps = new Set()
 let entrance
+let crash
 
 onMounted(async () => {
   // Nothing shows until the fonts and the cut-out are in, so no part pops in late.
@@ -121,6 +123,7 @@ function preload({ sizes, figure }) {
 }
 
 function settle() {
+  if (playing.value) crash()
   entrance?.progress(1)
   sweeps.forEach(sweep => sweep.progress(1))
   layers.value = layers.value.slice(-1)
@@ -235,6 +238,7 @@ function play() {
   const jolt = innerHeight * 0.035
   const up = height => ({ x: height * 0.1875, y: -height })
 
+  crash = playSound('load')
   const tl = entrance = gsap.timeline({ onComplete: finish })
     .fromTo(line, { '--gap-left': `${gap.left}px`, '--gap-right': `${gap.right}px` }, { '--gap-left': '0px', '--gap-right': '0px', ...rush }, 0)
     .fromTo(left, { x: -gap.left }, { x: 0, ...rush }, 0)

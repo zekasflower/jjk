@@ -1,6 +1,7 @@
 import { giantPieces, middle } from '@/lib/giantPieces'
 import { gsap } from '@/lib/gsap'
 import { kick } from '@/lib/kick'
+import { playSound } from '@/lib/sounds'
 import { splitName } from '@/lib/splitName'
 
 // Paints a layer of new colors over the old ones. Giant bars shoot across the screen,
@@ -26,6 +27,9 @@ export function sweepColors(layer, { swatch, way, kicked = [] }) {
     block.style.clipPath = fronts.body
   }
   draw()
+
+  // The sound goes from right to left, or the other way, with the bars.
+  playSound('color', { flip: way < 0 })
 
   const names = [...layer.querySelectorAll('.big-name, .small-name')].map(splitName)
   const tl = gsap.timeline({ onComplete: finish })
